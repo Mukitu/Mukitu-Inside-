@@ -49,15 +49,29 @@ const FILTER_TABS: Array<PostCategory | 'All'> = [
 
 function parseInternalRoute(rawUrl: string): AppRoute | null {
   const trimmed = rawUrl.trim();
-  if (!trimmed.startsWith('#/')) return null;
-  const path = trimmed.slice(2).toLowerCase();
-  if (!path || path === 'home') return { view: 'home' };
-  if (path === 'cv') return { view: 'cv' };
-  if (path === 'about') return { view: 'about' };
-  if (path === 'contact') return { view: 'contact' };
-  if (path === 'admin') return { view: 'admin' };
-  if (path.startsWith('category/')) {
-    const rawCat = decodeURIComponent(trimmed.slice('#/category/'.length));
+  let path = '';
+  if (trimmed.startsWith('#/')) {
+    path = trimmed.slice(2);
+  } else if (trimmed.startsWith('/')) {
+    path = trimmed.slice(1);
+  } else {
+    return null;
+  }
+
+  const normalized = path.replace(/^\/+|\/+$/g, '').toLowerCase();
+  if (!normalized || normalized === 'home') return { view: 'home' };
+  if (normalized === 'cv') return { view: 'cv' };
+  if (normalized === 'about') return { view: 'about' };
+  if (normalized === 'contact') return { view: 'contact' };
+  if (normalized === 'admin') return { view: 'admin' };
+  if (normalized === 'research') return { view: 'category', category: 'Research' };
+  if (normalized === 'ai-systems') return { view: 'category', category: 'AI & Systems' };
+  if (normalized === 'projects') return { view: 'category', category: 'Projects' };
+  if (normalized === 'articles' || normalized === 'notes') {
+    return { view: 'category', category: 'Articles' };
+  }
+  if (normalized.startsWith('category/')) {
+    const rawCat = decodeURIComponent(path.slice('category/'.length));
     const cat = (rawCat === 'Notes' ? 'Articles' : rawCat) as PostCategory;
     if (['Research', 'AI & Systems', 'Projects', 'Articles'].includes(cat)) {
       return { view: 'category', category: cat };
@@ -163,7 +177,7 @@ export function HomeView({
       <section className="border-b border-[#E5E7EB] dark:border-[#262D38] py-10 sm:py-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
           {/* Left: Primary Identity, Bio, Quick-Action Pill CTAs & Research Interests */}
-          <div className="lg:col-span-7 flex flex-col justify-between">
+          <div className="min-w-0 lg:col-span-7 flex flex-col justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF]">
                 <span>{homeSettings.heroEyebrow}</span>
@@ -273,15 +287,18 @@ export function HomeView({
           </div>
 
           {/* Right: Verified Academic Profile Summary Card */}
-          <aside className="lg:col-span-5">
-            <div className="h-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-6 sm:p-7 flex flex-col justify-between">
+          <aside className="min-w-0 lg:col-span-5">
+            <div className="h-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-5 sm:p-7 flex flex-col justify-between">
               <div>
-                <div className="flex items-start justify-between gap-4 border-b border-[#E5E7EB] dark:border-[#262D38] pb-4">
-                  <div className="flex items-center gap-3.5">
+                <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] dark:border-[#262D38] pb-4">
+                  <div className="flex min-w-0 items-center gap-3.5">
                     {safeAvatar ? (
                       <img
                         src={safeAvatar}
                         alt={homeSettings.heroTitle}
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        decoding="async"
                         className="h-12 w-12 shrink-0 rounded-sm object-cover border border-[#E5E7EB] dark:border-[#262D38]"
                       />
                     ) : (
@@ -292,11 +309,11 @@ export function HomeView({
                         {aboutSettings.monogram || 'MN'}
                       </div>
                     )}
-                    <div>
-                      <p className="font-serif text-base font-semibold text-[#111827] dark:text-[#F9FAFB]">
+                    <div className="min-w-0">
+                      <p className="font-serif text-base font-semibold text-[#111827] dark:text-[#F9FAFB] break-words">
                         {homeSettings.heroTitle}
                       </p>
-                      <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF]">
+                      <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] break-words">
                         {homeSettings.profileShortAffiliation}
                       </p>
                     </div>
@@ -316,7 +333,7 @@ export function HomeView({
                     <dt className="font-medium text-[#6B7280] dark:text-[#9CA3AF]">
                       Academic Status
                     </dt>
-                    <dd className="mt-1 font-medium text-[#111827] dark:text-[#F3F4F6] leading-relaxed">
+                    <dd className="mt-1 font-medium text-[#111827] dark:text-[#F3F4F6] leading-relaxed break-words">
                       {homeSettings.academicStatus}
                     </dd>
                   </div>
@@ -325,7 +342,7 @@ export function HomeView({
                     <dt className="font-medium text-[#D97706] dark:text-[#F59E0B]">
                       {homeSettings.nasaMilestoneTitle}
                     </dt>
-                    <dd className="mt-1 text-[#374151] dark:text-[#D1D5DB] leading-relaxed">
+                    <dd className="mt-1 text-[#374151] dark:text-[#D1D5DB] leading-relaxed break-words">
                       {homeSettings.nasaMilestoneDetail}
                     </dd>
                   </div>
@@ -334,7 +351,7 @@ export function HomeView({
                     <dt className="font-medium text-[#0D9488] dark:text-[#2DD4BF]">
                       {homeSettings.founderBadgeTitle}
                     </dt>
-                    <dd className="mt-1 text-[#374151] dark:text-[#D1D5DB] leading-relaxed">
+                    <dd className="mt-1 text-[#374151] dark:text-[#D1D5DB] leading-relaxed break-words">
                       {homeSettings.founderBadgeDetail}
                     </dd>
                   </div>
@@ -349,10 +366,10 @@ export function HomeView({
                           href={safeSsrnUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-mono text-[11px] text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-2"
+                          className="inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-2 break-all"
                         >
-                          <span>{homeSettings.ssrnLabel || safeSsrnUrl}</span>
-                          <ArrowUpRight className="h-3 w-3" />
+                          <span className="break-all">{homeSettings.ssrnLabel || safeSsrnUrl}</span>
+                          <ArrowUpRight className="h-3 w-3 shrink-0" />
                         </a>
                       </dd>
                     </div>
@@ -395,22 +412,24 @@ export function HomeView({
         </div>
       </section>
 
-      {/* 1.5 Verified Milestones Highlight Strip */}
+      {/* 1.5 Verified Milestones Highlight Strip (Balanced 2x2 on Mobile/Tablet, 4-col on Desktop) */}
       {homeSettings.metrics.length > 0 && (
         <section
           aria-label="Selected Publications and Milestones"
           className="border-b border-[#E5E7EB] dark:border-[#262D38] py-7"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:gap-6 lg:gap-0 lg:divide-x lg:divide-[#E5E7EB] dark:lg:divide-[#262D38]">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-0 lg:divide-x lg:divide-[#E5E7EB] dark:lg:divide-[#262D38]">
             {homeSettings.metrics.map((card, idx) => {
               const internal = parseInternalRoute(card.url);
               const safeUrl = sanitizeHref(card.url);
               const padClass =
                 idx === 0
-                  ? 'lg:pr-6'
+                  ? 'lg:pr-6 lg:pl-0'
                   : idx === homeSettings.metrics.length - 1
-                  ? 'lg:pl-6'
+                  ? 'lg:pl-6 lg:pr-0'
                   : 'lg:px-6';
+              const cardSurfaceClass =
+                'min-w-0 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-3.5 sm:p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:py-1';
               const accentClass =
                 card.accent === 'amber'
                   ? 'text-[#D97706] dark:text-[#F59E0B]'
@@ -424,14 +443,14 @@ export function HomeView({
                     key={`${card.metric}-${idx}`}
                     type="button"
                     onClick={() => onNavigate(internal)}
-                    className={`group text-left py-3 sm:py-1 ${padClass} transition-colors`}
+                    className={`group text-left ${cardSurfaceClass} ${padClass} hover:border-[#0D9488]/60 dark:hover:border-[#2DD4BF]/50 transition-colors`}
                   >
                     <p
-                      className={`font-serif text-lg sm:text-[1.15rem] font-semibold tabular-nums ${accentClass} group-hover:underline underline-offset-4`}
+                      className={`font-serif text-[15px] sm:text-lg lg:text-[1.15rem] font-semibold leading-snug tabular-nums ${accentClass} group-hover:underline underline-offset-4 break-words`}
                     >
                       {card.metric}
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
+                    <p className="mt-1 text-[11px] sm:text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
                       {card.detail}
                     </p>
                   </button>
@@ -445,14 +464,14 @@ export function HomeView({
                     href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`group text-left py-3 sm:py-1 ${padClass} transition-colors`}
+                    className={`group text-left ${cardSurfaceClass} ${padClass} hover:border-[#0D9488]/60 dark:hover:border-[#2DD4BF]/50 transition-colors`}
                   >
                     <p
-                      className={`font-serif text-lg sm:text-[1.15rem] font-semibold tabular-nums ${accentClass} group-hover:underline underline-offset-4`}
+                      className={`font-serif text-[15px] sm:text-lg lg:text-[1.15rem] font-semibold leading-snug tabular-nums ${accentClass} group-hover:underline underline-offset-4 break-words`}
                     >
                       {card.metric}
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
+                    <p className="mt-1 text-[11px] sm:text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
                       {card.detail}
                     </p>
                   </a>
@@ -462,14 +481,14 @@ export function HomeView({
               return (
                 <div
                   key={`${card.metric}-${idx}`}
-                  className={`text-left py-3 sm:py-1 ${padClass}`}
+                  className={`text-left ${cardSurfaceClass} ${padClass}`}
                 >
                   <p
-                    className={`font-serif text-lg sm:text-[1.15rem] font-semibold tabular-nums ${accentClass}`}
+                    className={`font-serif text-[15px] sm:text-lg lg:text-[1.15rem] font-semibold leading-snug tabular-nums ${accentClass} break-words`}
                   >
                     {card.metric}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
+                  <p className="mt-1 text-[11px] sm:text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
                     {card.detail}
                   </p>
                 </div>
@@ -729,40 +748,42 @@ export function HomeView({
           </div>
         </div>
 
-        {/* Category Filter Tabs */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <div
-            role="tablist"
-            aria-label="Filter publications by category"
-            className="flex flex-wrap items-center gap-1.5 rounded-lg bg-[#F2EFE9] dark:bg-[#141920] p-1 border border-[#E5E7EB] dark:border-[#262D38]"
-          >
-            {FILTER_TABS.map((tab) => {
-              const active = activeCategory === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setActiveCategory(tab)}
-                  className={`min-h-[36px] rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0D9488] ${
-                    active
-                      ? 'bg-[#FFFFFF] dark:bg-[#1F2733] text-[#111827] dark:text-[#F9FAFB] shadow-xs'
-                      : 'text-[#4B5563] dark:text-[#9CA3AF] hover:text-[#111827] dark:hover:text-[#F3F4F6]'
-                  }`}
-                >
-                  {tab}
-                </button>
-              );
-            })}
+        {/* Category Filter Tabs (Horizontally scrollable on mobile with hidden scrollbar) */}
+        <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="max-w-full overflow-x-auto no-scrollbar">
+            <div
+              role="tablist"
+              aria-label="Filter publications by category"
+              className="inline-flex flex-nowrap items-center gap-1.5 rounded-lg bg-[#F2EFE9] dark:bg-[#141920] p-1 border border-[#E5E7EB] dark:border-[#262D38]"
+            >
+              {FILTER_TABS.map((tab) => {
+                const active = activeCategory === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveCategory(tab)}
+                    className={`min-h-[38px] rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0D9488] ${
+                      active
+                        ? 'bg-[#FFFFFF] dark:bg-[#1F2733] text-[#111827] dark:text-[#F9FAFB] shadow-xs'
+                        : 'text-[#4B5563] dark:text-[#9CA3AF] hover:text-[#111827] dark:hover:text-[#F3F4F6]'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-[#6B7280] dark:text-[#9CA3AF]">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-[#6B7280] dark:text-[#9CA3AF]">
             {activeInterest && (
               <button
                 type="button"
                 onClick={() => setActiveInterest(null)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#0D9488]/40 bg-[#0D9488]/10 px-2.5 py-1 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#0D9488]/15"
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#0D9488]/40 bg-[#0D9488]/10 px-2.5 py-1 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#0D9488]/15"
               >
                 <span>Interest: {activeInterest}</span>
                 <X className="h-3 w-3" />
@@ -776,18 +797,25 @@ export function HomeView({
 
         {/* Loading, Error, Empty, or Live Feed States */}
         {isLoading ? (
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-8">
-            {[0, 1].map((idx) => (
-              <div
-                key={idx}
-                className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-6 animate-pulse"
-              >
-                <div className="h-4 w-32 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
-                <div className="mt-4 h-6 w-3/4 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
-                <div className="mt-3 h-4 w-full rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
-                <div className="mt-2 h-4 w-2/3 rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
-              </div>
-            ))}
+          <div className="mt-8 space-y-6" aria-busy="true" aria-label="Loading publications">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-5 sm:p-6 animate-pulse"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+                    <div className="sm:col-span-5 aspect-[4/3] rounded-xs bg-[#EAE6DC] dark:bg-[#1D2430]" />
+                    <div className="sm:col-span-7 space-y-3">
+                      <div className="h-3 w-28 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
+                      <div className="h-5 w-11/12 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
+                      <div className="h-3.5 w-full rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
+                      <div className="h-3.5 w-3/4 rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         ) : loadError ? (
           <div

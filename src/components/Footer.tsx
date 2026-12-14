@@ -90,7 +90,7 @@ export function Footer({
           </div>
 
           {/* Column 3: Contact, Verified Links & Legal */}
-          <div className="md:col-span-4">
+          <div className="min-w-0 md:col-span-4">
             <h2 className="font-sans text-xs font-semibold text-[#111827] dark:text-[#F9FAFB]">
               Correspondence &amp; Links
             </h2>
@@ -99,7 +99,7 @@ export function Footer({
                 <li>
                   <a
                     href={`mailto:${contactSettings.academicEmail}`}
-                    className="font-mono text-xs hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors"
+                    className="font-mono text-xs hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors break-all"
                   >
                     {contactSettings.academicEmail}
                   </a>
@@ -109,7 +109,7 @@ export function Footer({
                 <li>
                   <a
                     href={`mailto:${contactSettings.editorialEmail}`}
-                    className="font-mono text-xs hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors"
+                    className="font-mono text-xs hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors break-all"
                   >
                     {contactSettings.editorialEmail}
                   </a>

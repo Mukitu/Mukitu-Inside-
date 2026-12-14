@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PostCategory } from '../types/content';
 import { sanitizeImageUrl } from '../utils/url';
 
@@ -14,8 +14,8 @@ interface EditorialMediaProps {
 /**
  * Resilient editorial visual frame:
  * - Renders high-resolution generated editorial artwork when `src` is present.
- * - Falls back cleanly (or renders intentionally for schematic research notes)
- *   to an archival architectural SVG plate so there are never broken image boxes.
+ * - Uses smooth opacity fade-in on load and lazy decoding off-screen.
+ * - Falls back cleanly to an archival architectural SVG plate so there are never broken image boxes.
  */
 export function EditorialMedia({
   src,
@@ -25,8 +25,14 @@ export function EditorialMedia({
   className = '',
   priority = false,
 }: EditorialMediaProps) {
-  const [hasError, setHasError] = useState(false);
   const safeSrc = sanitizeImageUrl(src);
+  const [hasError, setHasError] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+    setIsLoaded(false);
+  }, [safeSrc]);
 
   const showFallback = !safeSrc || hasError;
 
@@ -35,14 +41,26 @@ export function EditorialMedia({
       className={`relative overflow-hidden bg-[#F1EFE9] dark:bg-[#161C24] border border-[#E5E7EB] dark:border-[#262D38] ${aspectClass} ${className}`}
     >
       {!showFallback ? (
-        <img
-          src={safeSrc}
-          alt={alt}
-          referrerPolicy="no-referrer"
-          loading={priority ? 'eager' : 'lazy'}
-          onError={() => setHasError(true)}
-          className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.025]"
-        />
+        <>
+          {!isLoaded && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 animate-pulse bg-[#EAE6DC] dark:bg-[#1B222D]"
+            />
+          )}
+          <img
+            src={safeSrc}
+            alt={alt}
+            referrerPolicy="no-referrer"
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            onLoad={() => setIsLoaded(true)}
+            onError={() => setHasError(true)}
+            className={`h-full w-full object-cover transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.025] ${
+              isLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </>
       ) : (
         <div
           role="img"

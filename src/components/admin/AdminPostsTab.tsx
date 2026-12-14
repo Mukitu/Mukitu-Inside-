@@ -686,7 +686,7 @@ export function AdminPostsTab({ onPostsMutated }: AdminPostsTabProps) {
                   type="button"
                   disabled={inlineUploading}
                   onClick={() => inlineFileInputRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#0D9488]/40 bg-[#0D9488]/10 px-2.5 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#0D9488]/15 transition-colors disabled:opacity-60"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#0D9488]/40 bg-[#0D9488]/10 px-3 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#0D9488]/15 transition-colors disabled:opacity-60"
                 >
                   {inlineUploading ? (
                     <>
@@ -704,7 +704,7 @@ export function AdminPostsTab({ onPostsMutated }: AdminPostsTabProps) {
                 <button
                   type="button"
                   onClick={() => setShowInlineUrlBar((v) => !v)}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-2.5 text-xs font-medium text-[#374151] dark:text-[#D1D5DB] hover:border-[#0D9488]"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3 text-xs font-medium text-[#374151] dark:text-[#D1D5DB] hover:border-[#0D9488]"
                 >
                   <Link2 className="h-3.5 w-3.5" />
                   <span>Image URL</span>
@@ -716,7 +716,7 @@ export function AdminPostsTab({ onPostsMutated }: AdminPostsTabProps) {
                       key={mode}
                       type="button"
                       onClick={() => setPreviewMode(mode)}
-                      className={`rounded px-2.5 py-1 capitalize transition-colors ${
+                      className={`min-h-[34px] rounded px-2.5 py-1 capitalize transition-colors ${
                         previewMode === mode
                           ? 'bg-[#FFFFFF] dark:bg-[#1E2633] font-medium text-[#111827] dark:text-[#F9FAFB]'
                           : 'text-[#6B7280] hover:text-[#111827] dark:hover:text-[#F3F4F6]'
@@ -817,18 +817,18 @@ export function AdminPostsTab({ onPostsMutated }: AdminPostsTabProps) {
               </label>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex w-full sm:w-auto items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="inline-flex min-h-[40px] items-center rounded-full border border-[#E5E7EB] dark:border-[#262D38] px-4 py-2 text-xs font-medium text-[#374151] dark:text-[#D1D5DB]"
+                className="inline-flex min-h-[44px] flex-1 sm:flex-initial items-center justify-center rounded-full border border-[#E5E7EB] dark:border-[#262D38] px-4 py-2 text-xs font-medium text-[#374151] dark:text-[#D1D5DB]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSaving}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#111827] dark:bg-[#0D9488] px-6 py-2 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors disabled:opacity-60"
+                className="inline-flex min-h-[44px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-full bg-[#111827] dark:bg-[#0D9488] px-6 py-2 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors disabled:opacity-60"
               >
                 {isSaving ? (
                   <>
@@ -888,42 +888,52 @@ export function AdminPostsTab({ onPostsMutated }: AdminPostsTabProps) {
 
       {/* Filter & Search Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-1">
-          {(['All', ...CATEGORIES] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                categoryFilter === cat
-                  ? 'bg-[#FFFFFF] dark:bg-[#1E2633] text-[#111827] dark:text-[#F9FAFB] shadow-xs'
-                  : 'text-[#6B7280] dark:text-[#9CA3AF] hover:text-[#111827] dark:hover:text-[#F3F4F6]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="max-w-full overflow-x-auto no-scrollbar">
+          <div className="inline-flex flex-nowrap items-center gap-1 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-1">
+            {(['All', ...CATEGORIES] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`min-h-[36px] rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  categoryFilter === cat
+                    ? 'bg-[#FFFFFF] dark:bg-[#1E2633] text-[#111827] dark:text-[#F9FAFB] shadow-xs'
+                    : 'text-[#6B7280] dark:text-[#9CA3AF] hover:text-[#111827] dark:hover:text-[#F3F4F6]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full sm:w-64 shrink-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search title or slug..."
-            className="h-9 w-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] pl-8 pr-3 text-xs text-[#111827] dark:text-[#F3F4F6] focus:border-[#0D9488] focus:outline-none"
+            className="h-10 w-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] pl-8 pr-3 text-xs text-[#111827] dark:text-[#F3F4F6] focus:border-[#0D9488] focus:outline-none"
           />
         </div>
       </div>
 
-      {/* Posts Table */}
+      {/* Posts List: Skeleton, Empty, Mobile Cards (< 768px), Desktop Table (>= 768px) */}
       {isLoading ? (
-        <div className="py-12 text-center text-xs text-[#6B7280]">
-          Loading entries from Supabase…
+        <div className="space-y-3" aria-busy="true" aria-label="Loading entries">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-4 animate-pulse"
+            >
+              <div className="h-4 w-2/3 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
+              <div className="mt-2 h-3 w-1/3 rounded bg-[#EAE6DC] dark:bg-[#1D2430]" />
+            </div>
+          ))}
         </div>
       ) : filteredPosts.length === 0 ? (
-        <div className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-10 text-center">
+        <div className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-8 sm:p-10 text-center">
           <p className="font-serif text-lg font-semibold text-[#111827] dark:text-[#F9FAFB]">
             {allPosts.length === 0 ? 'No entries in database yet' : 'No matching entries'}
           </p>
@@ -933,110 +943,212 @@ export function AdminPostsTab({ onPostsMutated }: AdminPostsTabProps) {
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-[#E5E7EB] dark:border-[#262D38]">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] text-[#4B5563] dark:text-[#9CA3AF]">
-                <th className="px-4 py-3 font-semibold">Title &amp; Slug</th>
-                <th className="px-4 py-3 font-semibold">Category</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Featured</th>
-                <th className="px-4 py-3 font-semibold">Date</th>
-                <th className="px-4 py-3 font-semibold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E5E7EB] dark:divide-[#262D38] bg-[#FFFFFF] dark:bg-[#141920]">
-              {filteredPosts.map((post) => (
-                <tr key={post.id} className="hover:bg-[#FAF9F6]/60 dark:hover:bg-white/[0.02]">
-                  <td className="px-4 py-3.5 max-w-[320px]">
-                    <p className="font-medium text-[#111827] dark:text-[#F9FAFB] truncate">
-                      {post.title}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[11px] text-[#6B7280] dark:text-[#9CA3AF] truncate">
-                      /{post.slug}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap text-[#374151] dark:text-[#D1D5DB]">
-                    {post.category}
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickToggle(post, 'published')}
-                      className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
-                        post.published
-                          ? 'bg-[#0D9488]/15 text-[#0D9488] dark:text-[#2DD4BF]'
-                          : 'bg-[#E5E7EB] dark:bg-[#262D38] text-[#4B5563] dark:text-[#9CA3AF]'
-                      }`}
-                    >
-                      <Eye className="h-3 w-3" />
-                      <span>{post.published ? 'Published' : 'Draft'}</span>
-                    </button>
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickToggle(post, 'featured')}
-                      aria-label={post.featured ? 'Unfeature entry' : 'Feature entry'}
-                      className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
-                        post.featured
-                          ? 'bg-[#D97706]/15 text-[#D97706] dark:text-[#F59E0B]'
-                          : 'text-[#9CA3AF] hover:text-[#111827] dark:hover:text-[#F3F4F6]'
-                      }`}
-                    >
-                      <Star
-                        className={`h-3.5 w-3.5 ${post.featured ? 'fill-current' : ''}`}
-                      />
-                      <span>{post.featured ? 'Featured' : 'Standard'}</span>
-                    </button>
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap text-[#6B7280] dark:text-[#9CA3AF] tabular-nums">
-                    {formatPostDate(post.created_at)}
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap text-right">
-                    {confirmDeleteId === post.id ? (
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(post.id)}
-                          className="rounded bg-red-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-red-700"
-                        >
-                          Confirm
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded border border-[#E5E7EB] dark:border-[#262D38] px-2 py-1 text-[11px] text-[#4B5563] dark:text-[#9CA3AF]"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEditEditor(post)}
-                          className="inline-flex items-center gap-1 rounded border border-[#E5E7EB] dark:border-[#262D38] px-2.5 py-1 text-[11px] font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488]"
-                        >
-                          <Edit3 className="h-3 w-3" />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(post.id)}
-                          aria-label={`Delete ${post.title}`}
-                          className="inline-flex items-center justify-center rounded border border-[#E5E7EB] dark:border-[#262D38] p-1.5 text-[#6B7280] hover:border-red-500 hover:text-red-600"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </td>
+        <>
+          {/* Mobile Card Layout (< 768px) */}
+          <div className="md:hidden space-y-3">
+            {filteredPosts.map((post) => (
+              <article
+                key={post.id}
+                className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6]/60 dark:bg-[#0D1014]/70 p-4 space-y-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#6B7280] dark:text-[#9CA3AF]">
+                    <span className="font-semibold text-[#0D9488] dark:text-[#2DD4BF]">
+                      {post.category}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">{formatPostDate(post.created_at)}</span>
+                  </div>
+                  <h3 className="mt-1 font-serif text-base font-semibold leading-snug text-[#111827] dark:text-[#F9FAFB] break-words">
+                    {post.title}
+                  </h3>
+                  <p className="mt-0.5 font-mono text-[11px] text-[#6B7280] dark:text-[#9CA3AF] break-all">
+                    /post/{post.slug}
+                  </p>
+                </div>
+
+                {/* Status Toggles */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleQuickToggle(post, 'published')}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                      post.published
+                        ? 'bg-[#0D9488]/15 text-[#0D9488] dark:text-[#2DD4BF]'
+                        : 'bg-[#E5E7EB] dark:bg-[#262D38] text-[#4B5563] dark:text-[#9CA3AF]'
+                    }`}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>{post.published ? 'Published' : 'Draft'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleQuickToggle(post, 'featured')}
+                    aria-label={post.featured ? 'Unfeature entry' : 'Feature entry'}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                      post.featured
+                        ? 'bg-[#D97706]/15 text-[#D97706] dark:text-[#F59E0B]'
+                        : 'border border-[#E5E7EB] dark:border-[#262D38] text-[#6B7280] dark:text-[#9CA3AF]'
+                    }`}
+                  >
+                    <Star
+                      className={`h-3.5 w-3.5 ${post.featured ? 'fill-current' : ''}`}
+                    />
+                    <span>{post.featured ? 'Featured' : 'Standard'}</span>
+                  </button>
+                </div>
+
+                {/* Actions */}
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E5E7EB] dark:border-[#262D38] pt-3">
+                  {confirmDeleteId === post.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(post.id)}
+                        className="min-h-[38px] rounded bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                      >
+                        Confirm Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="min-h-[38px] rounded border border-[#E5E7EB] dark:border-[#262D38] px-3 py-1.5 text-xs text-[#4B5563] dark:text-[#9CA3AF]"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEditEditor(post)}
+                        className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488]"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        <span>Edit Entry</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(post.id)}
+                        aria-label={`Delete ${post.title}`}
+                        className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-2.5 text-[#6B7280] hover:border-red-500 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {/* Desktop Table Layout (>= 768px) */}
+          <div className="hidden md:block overflow-x-auto rounded-md border border-[#E5E7EB] dark:border-[#262D38]">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] text-[#4B5563] dark:text-[#9CA3AF]">
+                  <th className="px-4 py-3 font-semibold">Title &amp; Slug</th>
+                  <th className="px-4 py-3 font-semibold">Category</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Featured</th>
+                  <th className="px-4 py-3 font-semibold">Date</th>
+                  <th className="px-4 py-3 font-semibold text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-[#E5E7EB] dark:divide-[#262D38] bg-[#FFFFFF] dark:bg-[#141920]">
+                {filteredPosts.map((post) => (
+                  <tr key={post.id} className="hover:bg-[#FAF9F6]/60 dark:hover:bg-white/[0.02]">
+                    <td className="px-4 py-3.5 max-w-[320px]">
+                      <p className="font-medium text-[#111827] dark:text-[#F9FAFB] truncate">
+                        {post.title}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#6B7280] dark:text-[#9CA3AF] truncate">
+                        /post/{post.slug}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-[#374151] dark:text-[#D1D5DB]">
+                      {post.category}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleQuickToggle(post, 'published')}
+                        className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
+                          post.published
+                            ? 'bg-[#0D9488]/15 text-[#0D9488] dark:text-[#2DD4BF]'
+                            : 'bg-[#E5E7EB] dark:bg-[#262D38] text-[#4B5563] dark:text-[#9CA3AF]'
+                        }`}
+                      >
+                        <Eye className="h-3 w-3" />
+                        <span>{post.published ? 'Published' : 'Draft'}</span>
+                      </button>
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleQuickToggle(post, 'featured')}
+                        aria-label={post.featured ? 'Unfeature entry' : 'Feature entry'}
+                        className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
+                          post.featured
+                            ? 'bg-[#D97706]/15 text-[#D97706] dark:text-[#F59E0B]'
+                            : 'text-[#9CA3AF] hover:text-[#111827] dark:hover:text-[#F3F4F6]'
+                        }`}
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${post.featured ? 'fill-current' : ''}`}
+                        />
+                        <span>{post.featured ? 'Featured' : 'Standard'}</span>
+                      </button>
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-[#6B7280] dark:text-[#9CA3AF] tabular-nums">
+                      {formatPostDate(post.created_at)}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-right">
+                      {confirmDeleteId === post.id ? (
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(post.id)}
+                            className="rounded bg-red-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-red-700"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded border border-[#E5E7EB] dark:border-[#262D38] px-2 py-1 text-[11px] text-[#4B5563] dark:text-[#9CA3AF]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditEditor(post)}
+                            className="inline-flex items-center gap-1 rounded border border-[#E5E7EB] dark:border-[#262D38] px-2.5 py-1 text-[11px] font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488]"
+                          >
+                            <Edit3 className="h-3 w-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(post.id)}
+                            aria-label={`Delete ${post.title}`}
+                            className="inline-flex items-center justify-center rounded border border-[#E5E7EB] dark:border-[#262D38] p-1.5 text-[#6B7280] hover:border-red-500 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

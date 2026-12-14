@@ -227,8 +227,17 @@ export function AdminContactInboxTab({
         )}
 
         {loadingInbox ? (
-          <div className="py-10 text-center text-xs text-[#6B7280]">
-            Loading live inquiries from Supabase…
+          <div className="space-y-3" aria-busy="true" aria-label="Loading inquiries">
+            {[0, 1].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-4 sm:p-5 animate-pulse"
+              >
+                <div className="h-4 w-1/2 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
+                <div className="mt-2 h-3 w-1/3 rounded bg-[#EAE6DC] dark:bg-[#1D2430]" />
+                <div className="mt-4 h-3.5 w-full rounded bg-[#EAE6DC] dark:bg-[#1D2430]" />
+              </div>
+            ))}
           </div>
         ) : visibleInquiries.length === 0 ? (
           <div className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-8 text-center">
@@ -262,13 +271,13 @@ export function AdminContactInboxTab({
                       : 'border-[#0D9488]/45 bg-[#0D9488]/[0.04] dark:bg-[#0D9488]/[0.08]'
                   }`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-sm text-[#111827] dark:text-[#F9FAFB]">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="font-semibold text-sm text-[#111827] dark:text-[#F9FAFB] break-words">
                           {inq.sender_name}
                         </span>
-                        <span className="font-mono text-xs text-[#0D9488] dark:text-[#2DD4BF]">
+                        <span className="font-mono text-xs text-[#0D9488] dark:text-[#2DD4BF] break-all">
                           {inq.sender_email}
                         </span>
                         {!inq.read && (
@@ -285,28 +294,28 @@ export function AdminContactInboxTab({
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <a
                         href={mailtoHref}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] dark:bg-[#0D9488] px-3 py-1.5 text-[11px] font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#111827] dark:bg-[#0D9488] px-3.5 py-1.5 text-[11px] font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap"
                       >
-                        <Mail className="h-3 w-3" />
+                        <Mail className="h-3.5 w-3.5" />
                         <span>Reply via Email</span>
                       </a>
 
                       <button
                         type="button"
                         onClick={() => handleToggleRead(inq)}
-                        className="inline-flex items-center gap-1 rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#0D1014] px-2.5 py-1.5 text-[11px] font-medium text-[#374151] dark:text-[#D1D5DB] hover:border-[#0D9488]"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#0D1014] px-2.5 py-1.5 text-[11px] font-medium text-[#374151] dark:text-[#D1D5DB] hover:border-[#0D9488] whitespace-nowrap"
                       >
                         {inq.read ? (
                           <>
-                            <MailOpen className="h-3 w-3" />
+                            <MailOpen className="h-3.5 w-3.5" />
                             <span>Mark Unread</span>
                           </>
                         ) : (
                           <>
-                            <MailCheck className="h-3 w-3 text-[#0D9488]" />
+                            <MailCheck className="h-3.5 w-3.5 text-[#0D9488]" />
                             <span>Mark Read</span>
                           </>
                         )}
@@ -317,14 +326,14 @@ export function AdminContactInboxTab({
                           <button
                             type="button"
                             onClick={() => handleDeleteInquiry(inq.id)}
-                            className="rounded bg-red-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-red-700"
+                            className="min-h-[38px] rounded bg-red-600 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-red-700"
                           >
                             Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="rounded border border-[#E5E7EB] dark:border-[#262D38] px-2 py-1.5 text-[11px] text-[#4B5563] dark:text-[#9CA3AF]"
+                            className="min-h-[38px] rounded border border-[#E5E7EB] dark:border-[#262D38] px-2.5 py-1.5 text-[11px] text-[#4B5563] dark:text-[#9CA3AF]"
                           >
                             Cancel
                           </button>
@@ -334,7 +343,7 @@ export function AdminContactInboxTab({
                           type="button"
                           onClick={() => setConfirmDeleteId(inq.id)}
                           aria-label={`Delete inquiry from ${inq.sender_name}`}
-                          className="inline-flex items-center justify-center rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#0D1014] p-1.5 text-[#6B7280] hover:border-red-500 hover:text-red-600"
+                          className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#0D1014] p-1.5 text-[#6B7280] hover:border-red-500 hover:text-red-600"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -342,7 +351,7 @@ export function AdminContactInboxTab({
                     </div>
                   </div>
 
-                  <p className="mt-3 whitespace-pre-wrap border-t border-[#E5E7EB] dark:border-[#262D38] pt-3 text-xs sm:text-sm leading-relaxed text-[#374151] dark:text-[#D1D5DB]">
+                  <p className="mt-3 whitespace-pre-wrap break-words border-t border-[#E5E7EB] dark:border-[#262D38] pt-3 text-xs sm:text-sm leading-relaxed text-[#374151] dark:text-[#D1D5DB]">
                     {inq.message}
                   </p>
                 </article>

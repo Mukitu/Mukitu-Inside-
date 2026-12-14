@@ -206,7 +206,7 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded bg-[#F2EFE9] dark:bg-[#1C2330] px-1.5 py-0.5 font-mono text-[0.86em] text-[#0D9488] dark:text-[#2DD4BF]"
+          className="rounded bg-[#F2EFE9] dark:bg-[#1C2330] px-1.5 py-0.5 font-mono text-[0.86em] text-[#0D9488] dark:text-[#2DD4BF] break-words"
         >
           {part.slice(1, -1)}
         </code>
@@ -222,7 +222,7 @@ function renderInline(text: string): React.ReactNode[] {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#0D9488] dark:text-[#2DD4BF] underline underline-offset-4 hover:opacity-80"
+            className="text-[#0D9488] dark:text-[#2DD4BF] underline underline-offset-4 hover:opacity-80 break-words"
           >
             {label}
           </a>
@@ -232,6 +232,39 @@ function renderInline(text: string): React.ReactNode[] {
     }
     return <Fragment key={idx}>{part}</Fragment>;
   });
+}
+
+function MarkdownFigureImage({ src, alt }: { src: string; alt: string }) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <figure className="my-8 max-w-full">
+      <div className="relative overflow-hidden rounded-sm border border-[#E5E7EB] dark:border-[#262D38] bg-[#F1EFE9] dark:bg-[#161C24]">
+        {!loaded && (
+          <div
+            aria-hidden="true"
+            className="aspect-[16/9] w-full animate-pulse bg-[#EAE6DC] dark:bg-[#1B222D]"
+          />
+        )}
+        <img
+          src={src}
+          alt={alt || 'Article illustration'}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          className={`w-full object-cover transition-opacity duration-500 ${
+            loaded ? 'opacity-100' : 'opacity-0 absolute inset-0 h-full'
+          }`}
+        />
+      </div>
+      {alt && (
+        <figcaption className="mt-2.5 text-center text-xs text-[#6B7280] dark:text-[#9CA3AF]">
+          {alt}
+        </figcaption>
+      )}
+    </figure>
+  );
 }
 
 interface MarkdownContentProps {
@@ -298,7 +331,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
             return (
               <p
                 key={index}
-                className={`my-5 text-[16px] sm:text-[17px] leading-[1.82] text-[#1F2937] dark:text-[#D1D5DB] ${
+                className={`my-5 text-[16px] sm:text-[17px] leading-[1.82] text-[#1F2937] dark:text-[#D1D5DB] break-words ${
                   useDropCap ? 'editorial-dropcap' : ''
                 }`}
               >
@@ -310,22 +343,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
           case 'image': {
             const safeImg = sanitizeImageUrl(block.url);
             if (!safeImg) return null;
-            return (
-              <figure key={index} className="my-8">
-                <img
-                  src={safeImg}
-                  alt={block.alt || 'Article illustration'}
-                  referrerPolicy="no-referrer"
-                  loading="lazy"
-                  className="w-full rounded-sm border border-[#E5E7EB] dark:border-[#262D38] object-cover"
-                />
-                {block.alt && (
-                  <figcaption className="mt-2.5 text-center text-xs text-[#6B7280] dark:text-[#9CA3AF]">
-                    {block.alt}
-                  </figcaption>
-                )}
-              </figure>
-            );
+            return <MarkdownFigureImage key={index} src={safeImg} alt={block.alt} />;
           }
 
           case 'blockquote':
@@ -372,7 +390,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
             return (
               <div
                 key={index}
-                className="my-9 overflow-x-auto rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920]"
+                className="my-9 max-w-full overflow-x-auto rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920]"
               >
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
@@ -416,17 +434,17 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
             return (
               <div
                 key={index}
-                className="my-8 overflow-hidden rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#111827] text-[#F3F4F6]"
+                className="my-8 max-w-full overflow-hidden rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#111827] text-[#F3F4F6]"
               >
-                <div className="flex items-center justify-between border-b border-white/10 bg-[#0B0F17] px-4 py-2.5 text-xs">
-                  <div className="flex items-center gap-2 font-mono text-[#9CA3AF]">
-                    <Code2 className="h-3.5 w-3.5 text-[#2DD4BF]" />
-                    <span>{block.language}</span>
+                <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#0B0F17] px-4 py-2.5 text-xs">
+                  <div className="flex min-w-0 items-center gap-2 font-mono text-[#9CA3AF]">
+                    <Code2 className="h-3.5 w-3.5 shrink-0 text-[#2DD4BF]" />
+                    <span className="truncate">{block.language}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleCopyCode(block.code, index)}
-                    className="inline-flex items-center gap-1.5 rounded px-2 py-1 font-sans text-xs font-medium text-[#D1D5DB] hover:bg-white/10 hover:text-white transition-colors"
+                    className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded px-2 py-1 font-sans text-xs font-medium text-[#D1D5DB] hover:bg-white/10 hover:text-white transition-colors"
                   >
                     {copiedCodeIdx === index ? (
                       <>
@@ -441,7 +459,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
                     )}
                   </button>
                 </div>
-                <pre className="overflow-x-auto p-4 sm:p-5 font-mono text-[13px] leading-relaxed text-[#E5E7EB]">
+                <pre className="max-w-full overflow-x-auto p-4 sm:p-5 font-mono text-[13px] leading-relaxed text-[#E5E7EB]">
                   <code>{block.code}</code>
                 </pre>
               </div>

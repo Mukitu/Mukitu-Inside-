@@ -14,6 +14,15 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .dark body {
@@ -33,6 +42,36 @@
   .font-mono {
     font-family: var(--font-mono);
   }
+
+  /* Tactile mobile tap response on interactive buttons */
+  button:not(:disabled):active {
+    transform: scale(0.985);
+  }
+}
+
+/* Hidden scrollbar for horizontal touch scrollers (mobile category tabs & admin nav) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Smooth GPU-accelerated entrance animations for modals and view transitions */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-modal-in {
+  animation: fadeSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Editorial Drop Cap for long-form research essays */
@@ -64,22 +103,26 @@
   font-family: "Latin Modern Roman", "Computer Modern Serif", Georgia, Cambria, "Times New Roman", Times, serif;
 }
 
-/* Smooth print styles for Academic CV */
+/* Exact A4 Academic Print Styles for LaTeX CV */
 @media print {
   @page {
-    margin: 0.55in 0.6in;
+    size: A4 portrait;
+    margin: 14mm 15mm;
   }
   header:not(.cv-sheet-header),
   footer,
   .no-print {
     display: none !important;
   }
+  html,
   body {
     background: #ffffff !important;
     color: #111827 !important;
+    overflow: visible !important;
   }
   .cv-print-container {
     max-width: 100% !important;
+    width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
   }
@@ -106,5 +149,8 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  button:not(:disabled):active {
+    transform: none !important;
   }
 }

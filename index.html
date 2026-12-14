@@ -2,19 +2,36 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <title>Mukitu Inside — Research &amp; Systems by Mukitu Islam Nishat</title>
     <meta
       name="description"
-      content="Academic portfolio and editorial research publication of Mukitu Islam Nishat — CSE Undergraduate at NBIU, Founder of MukiSoft Technology, NASA Space Apps 2026 Global Nominee, and Prospective CS Ph.D. Applicant."
+      content="Academic portfolio and research publication of Mukitu Islam Nishat — CSE Undergraduate at NBIU, Founder of MukiSoft Technology, NASA Space Apps 2026 Global Nominee, and Prospective Fall 2028 U.S. CS Ph.D. Applicant."
     />
-    <meta property="og:title" content="Mukitu Inside — Research &amp; Systems by Mukitu Islam Nishat" />
+    <link rel="canonical" href="https://www.mukituinside.dev/" />
+    <meta property="og:site_name" content="Mukitu Inside" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://www.mukituinside.dev/" />
+    <meta
+      property="og:title"
+      content="Mukitu Inside — Research &amp; Systems by Mukitu Islam Nishat"
+    />
     <meta
       property="og:description"
-      content="Academic portfolio and editorial research publication of Mukitu Islam Nishat — Applied Machine Learning, Financial AI, AI Systems, and Space/Earth Data Analytics."
+      content="Academic portfolio and research publication of Mukitu Islam Nishat — Applied Machine Learning, Financial AI, AI Systems, and Space/Earth Data Analytics."
     />
-    <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Mukitu Inside — Research &amp; Systems by Mukitu Islam Nishat"
+    />
+    <meta
+      name="twitter:description"
+      content="Academic portfolio and research publication of Mukitu Islam Nishat — Applied Machine Learning, Financial AI, AI Systems, and Space/Earth Data Analytics."
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -25,7 +42,9 @@
       (function () {
         try {
           var saved = localStorage.getItem('mukitu-inside-theme');
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var prefersDark =
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (saved === 'dark' || (!saved && prefersDark)) {
             document.documentElement.classList.add('dark');
           } else {

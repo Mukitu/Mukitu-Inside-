@@ -42,7 +42,7 @@ export function AboutView({
       {/* Editorial Two-Column Academic Biography Layout */}
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         {/* Left Column: High-Contrast Avatar/Monogram Card, Affiliation Details & Verified Links */}
-        <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-28">
+        <aside className="min-w-0 lg:col-span-4 space-y-6 lg:sticky lg:top-28">
           <div className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden">
             {/* Avatar or High-Contrast Monogram Block */}
             <div className="relative bg-[#111827] dark:bg-[#0B0F17] px-8 py-10 text-center border-b border-[#E5E7EB] dark:border-[#262D38]">
@@ -50,6 +50,9 @@ export function AboutView({
                 <img
                   src={safeAvatar}
                   alt={seoPerson.fullName}
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  decoding="async"
                   className="mx-auto h-24 w-24 rounded-sm border border-white/15 object-cover"
                 />
               ) : (
@@ -138,9 +141,9 @@ export function AboutView({
                     href={`mailto:${contactSettings.academicEmail}`}
                     className="flex items-center justify-between text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-4 pt-1"
                   >
-                    <span className="inline-flex items-center gap-1.5">
-                      <Mail className="h-3.5 w-3.5" />
-                      <span>{contactSettings.academicEmail}</span>
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Mail className="h-3.5 w-3.5 shrink-0" />
+                      <span className="break-all">{contactSettings.academicEmail}</span>
                     </span>
                   </a>
                 )}
@@ -150,7 +153,7 @@ export function AboutView({
         </aside>
 
         {/* Right Column: Detailed Academic & Engineering Narrative */}
-        <div className="lg:col-span-8 space-y-10">
+        <div className="min-w-0 lg:col-span-8 space-y-10">
           {/* Narrative Essay */}
           <section className="space-y-5 text-[16px] leading-[1.82] text-[#1F2937] dark:text-[#D1D5DB]">
             <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#111827] dark:text-[#F9FAFB]">

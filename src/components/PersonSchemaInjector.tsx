@@ -1,23 +1,101 @@
 import { useEffect } from 'react';
-import type { GlobalSettings, SeoPersonSettings } from '../types/content';
-import { isSafeHttpUrl } from '../utils/url';
+import type {
+  AppRoute,
+  GlobalSettings,
+  Post,
+  PostCategory,
+  SeoPersonSettings,
+} from '../types/content';
+import { isSafeHttpUrl, sanitizeImageUrl } from '../utils/url';
 
 const SCRIPT_ID = 'mukitu-person-jsonld';
+export const CANONICAL_ORIGIN = 'https://www.mukituinside.dev';
+
+const CATEGORY_PATH_MAP: Record<PostCategory, string> = {
+  Research: '/research',
+  'AI & Systems': '/ai-systems',
+  Projects: '/projects',
+  Articles: '/articles',
+};
+
+const CATEGORY_SEO_DESCRIPTION: Record<PostCategory, string> = {
+  Research:
+    'Academic preprints, systematic reviews, and empirical studies by Mukitu Islam Nishat on Financial AI, volatility-gated inference, and machine learning.',
+  'AI & Systems':
+    'Applied AI models, machine learning architectures, quantitative pipelines, and intelligent software systems engineered by Mukitu Islam Nishat.',
+  Projects:
+    'Software engineering portfolio, NASA Space Apps Challenge 2026 Global Nominee builds, and computational prototypes by Mukitu Islam Nishat.',
+  Articles:
+    'Technical blog, practical AI engineering guides, and editorial research notes written by Mukitu Islam Nishat on Mukitu Inside.',
+};
+
+export function routeToCanonicalPath(route: AppRoute): string {
+  switch (route.view) {
+    case 'home':
+      return '/';
+    case 'cv':
+      return '/cv';
+    case 'about':
+      return '/about';
+    case 'contact':
+      return '/contact';
+    case 'admin':
+      return '/admin';
+    case 'category':
+      return CATEGORY_PATH_MAP[route.category];
+    case 'post':
+      return `/post/${encodeURIComponent(route.slug)}`;
+  }
+}
+
+function upsertMetaTag(
+  attrName: 'name' | 'property',
+  attrValue: string,
+  content: string
+) {
+  let el = document.querySelector(
+    `meta[${attrName}="${attrValue}"]`
+  ) as HTMLMetaElement | null;
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attrName, attrValue);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
+}
+
+function removeMetaTag(attrName: 'name' | 'property', attrValue: string) {
+  const el = document.querySelector(`meta[${attrName}="${attrValue}"]`);
+  if (el) el.remove();
+}
+
+function upsertCanonicalLink(href: string) {
+  let link = document.querySelector(
+    'link[rel="canonical"]'
+  ) as HTMLLinkElement | null;
+  if (!link) {
+    link = document.createElement('link');
+    link.setAttribute('rel', 'canonical');
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', href);
+}
 
 export function buildPersonJsonLd(
   seo: SeoPersonSettings,
-  globalSettings: GlobalSettings
+  globalSettings: GlobalSettings,
+  activePost?: Post | null
 ): Record<string, unknown> {
   const officialUrl = isSafeHttpUrl(seo.officialUrl)
-    ? seo.officialUrl.trim()
-    : 'https://mukituinside.dev';
+    ? seo.officialUrl.trim().replace(/\/$/, '')
+    : CANONICAL_ORIGIN;
 
   const validSameAs = seo.sameAs
     .map((item) => item.url.trim())
     .filter((url) => isSafeHttpUrl(url));
 
-  const personId = `${officialUrl.replace(/\/$/, '')}/#person`;
-  const profilePageId = `${officialUrl.replace(/\/$/, '')}/#profilepage`;
+  const personId = `${officialUrl}/#person`;
+  const profilePageId = `${officialUrl}/#profilepage`;
 
   const affiliations: Record<string, unknown>[] = [];
   if (seo.universityAffiliation.trim()) {
@@ -77,25 +155,56 @@ export function buildPersonJsonLd(
     },
   };
 
+  const graph: Record<string, unknown>[] = [personEntity, profilePageEntity];
+
+  if (activePost) {
+    const postUrl = `${CANONICAL_ORIGIN}/post/${encodeURIComponent(activePost.slug)}`;
+    const safeCover = isSafeHttpUrl(activePost.cover_image_url)
+      ? activePost.cover_image_url!.trim()
+      : isSafeHttpUrl(seo.imageUrl)
+      ? seo.imageUrl.trim()
+      : undefined;
+
+    graph.push({
+      '@type':
+        activePost.category === 'Research' ? 'ScholarlyArticle' : 'BlogPosting',
+      '@id': `${postUrl}#article`,
+      url: postUrl,
+      headline: activePost.title,
+      description:
+        activePost.excerpt?.trim() ||
+        activePost.subtitle?.trim() ||
+        seo.description.trim(),
+      datePublished: activePost.created_at,
+      dateModified: activePost.updated_at,
+      author: { '@id': personId },
+      publisher: { '@id': personId },
+      ...(safeCover ? { image: safeCover } : {}),
+      articleSection: activePost.category,
+    });
+  }
+
   return {
     '@context': 'https://schema.org',
-    '@graph': [personEntity, profilePageEntity],
+    '@graph': graph,
   };
 }
 
 interface PersonSchemaInjectorProps {
   seo: SeoPersonSettings;
   globalSettings: GlobalSettings;
-  activeView: string;
+  route: AppRoute;
+  activePost?: Post | null;
 }
 
 export function PersonSchemaInjector({
   seo,
   globalSettings,
-  activeView,
+  route,
+  activePost,
 }: PersonSchemaInjectorProps) {
   useEffect(() => {
-    const schema = buildPersonJsonLd(seo, globalSettings);
+    const schema = buildPersonJsonLd(seo, globalSettings, activePost);
     const safeJson = JSON.stringify(schema, null, 2).replace(/</g, '\\u003c');
 
     let script = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
@@ -107,30 +216,77 @@ export function PersonSchemaInjector({
     }
     script.textContent = safeJson;
 
-    // Keep document title & meta description synchronized with CMS settings
     const siteTitle = globalSettings.siteTitle.trim() || 'Mukitu Inside';
     const personName = seo.fullName.trim() || 'Mukitu Islam Nishat';
-    const viewSuffix =
-      activeView === 'cv'
-        ? 'Academic CV'
-        : activeView === 'about'
-        ? 'About'
-        : activeView === 'contact'
-        ? 'Contact'
-        : activeView === 'admin'
-        ? 'Admin CMS'
-        : personName;
+    const defaultDesc =
+      seo.description.trim() ||
+      'Academic portfolio and research publication of Mukitu Islam Nishat — Applied Machine Learning, Financial AI, AI Systems, and Space/Earth Data Analytics.';
 
-    document.title =
-      activeView === 'home'
-        ? `${siteTitle} — ${personName}`
-        : `${viewSuffix} · ${siteTitle}`;
+    let pageTitle = `${siteTitle} — Research & Systems by ${personName}`;
+    let pageDescription = defaultDesc;
+    let ogType = 'website';
+    let pageImage = isSafeHttpUrl(seo.imageUrl) ? seo.imageUrl.trim() : '';
 
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc && seo.description.trim()) {
-      metaDesc.setAttribute('content', seo.description.trim());
+    if (route.view === 'post' && activePost) {
+      pageTitle = `${activePost.title} · ${siteTitle}`;
+      pageDescription =
+        activePost.excerpt?.trim() ||
+        activePost.subtitle?.trim() ||
+        defaultDesc;
+      ogType = 'article';
+      const postCover = sanitizeImageUrl(activePost.cover_image_url);
+      if (postCover && isSafeHttpUrl(postCover)) {
+        pageImage = postCover;
+      }
+    } else if (route.view === 'category') {
+      pageTitle = `${route.category} · ${siteTitle}`;
+      pageDescription = CATEGORY_SEO_DESCRIPTION[route.category] || defaultDesc;
+    } else if (route.view === 'cv') {
+      pageTitle = `Academic CV — ${personName} · ${siteTitle}`;
+      pageDescription = `LaTeX-typeset Academic Curriculum Vitae of ${personName} (B.Sc. CSE Candidate at NBIU, Founder of MukiSoft Technology, NASA Space Apps 2026 Global Nominee, Fall 2028 U.S. Ph.D. Applicant).`;
+    } else if (route.view === 'about') {
+      pageTitle = `About ${personName} · ${siteTitle}`;
+      pageDescription = defaultDesc;
+    } else if (route.view === 'contact') {
+      pageTitle = `Contact ${personName} · ${siteTitle}`;
+      pageDescription = `Academic, Fall 2028 U.S. Ph.D. supervision, research collaboration, and MukiSoft Technology inquiries for ${personName}.`;
+    } else if (route.view === 'admin') {
+      pageTitle = `Admin Console · ${siteTitle}`;
+      pageDescription = `Protected Supervisor CMS for ${siteTitle}.`;
     }
-  }, [seo, globalSettings, activeView]);
+
+    const canonicalPath = routeToCanonicalPath(route);
+    const canonicalUrl = `${CANONICAL_ORIGIN}${canonicalPath}`;
+
+    document.title = pageTitle;
+    upsertCanonicalLink(canonicalUrl);
+    upsertMetaTag('name', 'description', pageDescription);
+    upsertMetaTag(
+      'name',
+      'robots',
+      route.view === 'admin' ? 'noindex, nofollow' : 'index, follow'
+    );
+
+    // OpenGraph tags
+    upsertMetaTag('property', 'og:site_name', siteTitle);
+    upsertMetaTag('property', 'og:type', ogType);
+    upsertMetaTag('property', 'og:url', canonicalUrl);
+    upsertMetaTag('property', 'og:title', pageTitle);
+    upsertMetaTag('property', 'og:description', pageDescription);
+
+    // Twitter / X Card tags
+    upsertMetaTag('name', 'twitter:card', 'summary_large_image');
+    upsertMetaTag('name', 'twitter:title', pageTitle);
+    upsertMetaTag('name', 'twitter:description', pageDescription);
+
+    if (pageImage) {
+      upsertMetaTag('property', 'og:image', pageImage);
+      upsertMetaTag('name', 'twitter:image', pageImage);
+    } else {
+      removeMetaTag('property', 'og:image');
+      removeMetaTag('name', 'twitter:image');
+    }
+  }, [seo, globalSettings, route, activePost]);
 
   return null;
 }

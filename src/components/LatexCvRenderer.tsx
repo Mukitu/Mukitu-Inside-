@@ -321,7 +321,7 @@ function renderInlineLatex(input: string, keyPrefix = 'in'): React.ReactNode[] {
                     href={safeUrl}
                     target={isExternal ? '_blank' : undefined}
                     rel={isExternal ? 'noopener noreferrer' : undefined}
-                    className="text-[#0F766E] dark:text-[#2DD4BF] print:text-[#111827] underline decoration-[#0D9488]/40 underline-offset-2 hover:decoration-[#0D9488]"
+                    className="text-[#0F766E] dark:text-[#2DD4BF] print:text-[#111827] underline decoration-[#0D9488]/40 underline-offset-2 hover:decoration-[#0D9488] break-words"
                   >
                     {labelNodes}
                   </a>
@@ -351,14 +351,14 @@ function renderInlineLatex(input: string, keyPrefix = 'in'): React.ReactNode[] {
                   href={safeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-mono text-[0.9em] text-[#0F766E] dark:text-[#2DD4BF] print:text-[#111827] underline underline-offset-2"
+                  className="font-mono text-[0.9em] text-[#0F766E] dark:text-[#2DD4BF] print:text-[#111827] underline underline-offset-2 break-all"
                 >
                   {rawUrl.replace(/^https?:\/\//, '')}
                 </a>
               );
             } else {
               nodes.push(
-                <span key={`${keyPrefix}-url-plain-${k++}`} className="font-mono text-[0.9em]">
+                <span key={`${keyPrefix}-url-plain-${k++}`} className="font-mono text-[0.9em] break-all">
                   {rawUrl}
                 </span>
               );
@@ -427,17 +427,17 @@ function renderLatexLine(line: string, key: string): React.ReactNode {
     return (
       <div
         key={key}
-        className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-4"
+        className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-4 min-w-0"
       >
-        <div className="min-w-0">{renderInlineLatex(left.trim(), `${key}-l`)}</div>
-        <div className="shrink-0 sm:text-right text-[13px] text-[#374151] dark:text-[#CBD5E1] print:text-[#374151] tabular-nums">
+        <div className="min-w-0 break-words">{renderInlineLatex(left.trim(), `${key}-l`)}</div>
+        <div className="shrink-0 sm:text-right text-[12.5px] sm:text-[13px] text-[#374151] dark:text-[#CBD5E1] print:text-[#374151] tabular-nums break-words">
           {renderInlineLatex(right, `${key}-r`)}
         </div>
       </div>
     );
   }
 
-  return <div key={key}>{renderInlineLatex(trimmed, key)}</div>;
+  return <div key={key} className="min-w-0 break-words">{renderInlineLatex(trimmed, key)}</div>;
 }
 
 type LatexBlock =
@@ -587,13 +587,13 @@ export function LatexCvRenderer({ source }: LatexCvRendererProps) {
   }
 
   return (
-    <div className="latex-cv-paper text-[14.5px] leading-[1.52] text-[#1F2937] dark:text-[#E5E7EB] print:text-[#111827] space-y-4">
+    <div className="latex-cv-paper max-w-full text-[14px] sm:text-[14.5px] leading-[1.52] text-[#1F2937] dark:text-[#E5E7EB] print:text-[#111827] space-y-4 break-words">
       {blocks.map((block, idx) => {
         if (block.type === 'center') {
           return (
             <header
               key={`center-${idx}`}
-              className="text-center pb-3 border-b border-[#111827]/20 dark:border-[#4B5563]/60 print:border-[#111827]/30 space-y-1"
+              className="text-center pb-3 border-b border-[#111827]/20 dark:border-[#4B5563]/60 print:border-[#111827]/30 space-y-1 break-words"
             >
               {block.lines.map((rawLine, lIdx) => {
                 // Split explicit trailing \\ into clean vertical header rows
@@ -604,8 +604,8 @@ export function LatexCvRenderer({ source }: LatexCvRendererProps) {
                     key={`c-${idx}-${lIdx}`}
                     className={
                       lIdx === 0
-                        ? 'text-[#111827] dark:text-[#F9FAFB] print:text-[#111827]'
-                        : 'text-[13px] text-[#374151] dark:text-[#CBD5E1] print:text-[#374151]'
+                        ? 'text-[#111827] dark:text-[#F9FAFB] print:text-[#111827] break-words'
+                        : 'text-[12.5px] sm:text-[13px] text-[#374151] dark:text-[#CBD5E1] print:text-[#374151] break-words'
                     }
                   >
                     {renderInlineLatex(cleaned, `c-${idx}-${lIdx}`)}

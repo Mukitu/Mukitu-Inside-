@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
   ArrowUpRight,
   Menu,
   Moon,
@@ -8,12 +9,18 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import type { AppRoute, GlobalSettings, PostCategory } from '../types/content';
+import type {
+  AppRoute,
+  GlobalSettings,
+  Post,
+  PostCategory,
+} from '../types/content';
 import { sanitizeHref } from '../utils/url';
 
 interface HeaderProps {
   route: AppRoute;
   globalSettings: GlobalSettings;
+  posts: Post[];
   isAdminLoggedIn: boolean;
   onNavigate: (route: AppRoute) => void;
   isDark: boolean;
@@ -50,6 +57,7 @@ function isNavActive(current: AppRoute, target: AppRoute): boolean {
 export function Header({
   route,
   globalSettings,
+  posts,
   isAdminLoggedIn,
   onNavigate,
   isDark,
@@ -58,8 +66,13 @@ export function Header({
   mobileMenuOpen,
   setMobileMenuOpen,
 }: HeaderProps) {
+  const [drawerQuery, setDrawerQuery] = useState('');
+
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen) {
+      setDrawerQuery('');
+      return;
+    }
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileMenuOpen(false);
     };
@@ -71,26 +84,39 @@ export function Header({
     };
   }, [mobileMenuOpen, setMobileMenuOpen]);
 
+  const drawerSearchMatches = useMemo(() => {
+    const q = drawerQuery.trim().toLowerCase();
+    if (!q) return [];
+    return posts
+      .filter((p) => {
+        const hay = `${p.title} ${p.subtitle ?? ''} ${p.excerpt ?? ''} ${p.category}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .slice(0, 5);
+  }, [posts, drawerQuery]);
+
   const handleNavClick = (target: AppRoute) => {
     onNavigate(target);
     setMobileMenuOpen(false);
   };
 
-  const safeCtaUrl = sanitizeHref(globalSettings.headerCtaUrl) ?? 'https://mukisoft.tech';
+  const safeCtaUrl =
+    sanitizeHref(globalSettings.headerCtaUrl) ?? 'https://mukisoft.tech';
 
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6]/95 dark:bg-[#0D1014]/95 backdrop-blur-md transition-colors duration-200">
         <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
           {/* Masthead Top Row */}
-          <div className="flex h-14 sm:h-16 items-center justify-between gap-4">
-            {/* Left: Mobile Menu Button + Serif Wordmark */}
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-14 sm:h-16 items-center justify-between gap-3">
+            {/* Left: Mobile & Tablet Drawer Trigger (< 1024px) + Serif Wordmark */}
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
-                className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-md text-[#111827] dark:text-[#F3F4F6] hover:bg-[#111827]/5 dark:hover:bg-white/10 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
+                aria-expanded={mobileMenuOpen}
+                className="inline-flex lg:hidden h-11 w-11 -ml-1.5 items-center justify-center rounded-md text-[#111827] dark:text-[#F3F4F6] hover:bg-[#111827]/5 dark:hover:bg-white/10 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -98,19 +124,19 @@ export function Header({
               <button
                 type="button"
                 onClick={() => handleNavClick({ view: 'home' })}
-                className="text-left font-serif text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-[#F9FAFB] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0D9488]"
+                className="text-left font-serif text-lg sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-[#F9FAFB] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0D9488]"
               >
                 {globalSettings.siteTitle || 'Mukitu Inside'}
               </button>
             </div>
 
             {/* Right: Instant Search, Theme Toggle, Optional Admin Indicator, Header CTA */}
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               {isAdminLoggedIn && (
                 <button
                   type="button"
                   onClick={() => handleNavClick({ view: 'admin' })}
-                  className={`hidden sm:inline-flex h-10 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`hidden md:inline-flex h-10 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     route.view === 'admin'
                       ? 'border-[#0D9488] bg-[#0D9488]/10 text-[#0D9488] dark:text-[#2DD4BF]'
                       : 'border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] text-[#374151] dark:text-[#D1D5DB] hover:border-[#0D9488]'
@@ -124,8 +150,8 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenSearch}
-                aria-label="Search publications and notes"
-                className="inline-flex h-10 items-center gap-2 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-2.5 sm:px-3 text-xs font-medium text-[#4B5563] dark:text-[#9CA3AF] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] hover:text-[#111827] dark:hover:text-[#F3F4F6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
+                aria-label="Search publications and articles"
+                className="inline-flex h-10 min-w-[40px] items-center justify-center gap-2 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-2.5 sm:px-3 text-xs font-medium text-[#4B5563] dark:text-[#9CA3AF] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] hover:text-[#111827] dark:hover:text-[#F3F4F6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
               >
                 <Search className="h-4 w-4 text-[#0D9488] dark:text-[#2DD4BF]" />
                 <span className="hidden sm:inline">Search</span>
@@ -148,11 +174,11 @@ export function Header({
                 href={safeCtaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#111827] dark:bg-[#0D9488] px-4 text-xs font-medium text-[#FFFFFF] hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#111827] dark:bg-[#0D9488] px-3.5 sm:px-4 text-xs font-medium text-[#FFFFFF] hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
               >
                 <span>{globalSettings.headerCtaLabel || 'MukiSoft'}</span>
                 {globalSettings.headerCtaSubLabel && (
-                  <span className="hidden sm:inline text-white/70">
+                  <span className="hidden md:inline text-white/70">
                     · {globalSettings.headerCtaSubLabel}
                   </span>
                 )}
@@ -161,12 +187,12 @@ export function Header({
             </div>
           </div>
 
-          {/* Clean Single-Row Editorial Navigation Bar (Desktop / Tablet) */}
+          {/* Desktop 8-Tab Editorial Navigation Bar (>= 1024px) */}
           <nav
             aria-label="Primary Editorial Sections"
-            className="hidden md:flex items-center justify-between border-t border-[#E5E7EB] dark:border-[#262D38] py-2.5"
+            className="hidden lg:flex items-center justify-between border-t border-[#E5E7EB] dark:border-[#262D38] py-2.5"
           >
-            <div className="flex items-center gap-7 overflow-x-auto">
+            <div className="flex items-center gap-7 overflow-x-auto no-scrollbar">
               {NAV_ITEMS.map((item) => {
                 const active = isNavActive(route, item.route);
                 return (
@@ -193,95 +219,180 @@ export function Header({
               })}
             </div>
 
-            <span className="hidden lg:inline text-xs text-[#6B7280] dark:text-[#9CA3AF] whitespace-nowrap shrink-0">
+            <span className="text-xs text-[#6B7280] dark:text-[#9CA3AF] whitespace-nowrap shrink-0">
               {globalSettings.domain || 'mukituinside.dev'}
             </span>
           </nav>
         </div>
       </header>
 
-      {/* Responsive Mobile Slide-Out Drawer Menu */}
-      {mobileMenuOpen && (
+      {/* Silky GPU-Accelerated Mobile & Tablet Slide-Out Navigation Drawer (< 1024px) */}
+      <div
+        className={`fixed inset-0 z-50 lg:hidden transition-opacity duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          mobileMenuOpen
+            ? 'pointer-events-auto opacity-100'
+            : 'pointer-events-none opacity-0'
+        }`}
+        role="dialog"
+        aria-modal="true"
+        aria-hidden={!mobileMenuOpen}
+        aria-label="Mobile and Tablet Navigation"
+      >
+        {/* Backdrop Blur */}
         <div
-          className="fixed inset-0 z-50 md:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile Navigation"
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 bg-[#111827]/55 backdrop-blur-sm"
+        />
+
+        {/* Slide-Out Panel (GPU-accelerated translate3d, 100dvh + safe-area) */}
+        <div
+          className={`fixed inset-y-0 left-0 flex h-dvh w-[86%] max-w-[360px] flex-col border-r border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] shadow-2xl will-change-transform transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
         >
-          <div
-            onClick={() => setMobileMenuOpen(false)}
-            className="fixed inset-0 bg-[#111827]/50 backdrop-blur-xs transition-opacity"
-          />
+          {/* Drawer Header */}
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#E5E7EB] dark:border-[#262D38] px-5">
+            <span className="font-serif text-lg font-bold text-[#111827] dark:text-[#F9FAFB]">
+              {globalSettings.siteTitle || 'Mukitu Inside'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close navigation menu"
+              className="inline-flex h-11 w-11 -mr-2 items-center justify-center rounded-md text-[#4B5563] dark:text-[#9CA3AF] hover:bg-[#111827]/5 dark:hover:bg-white/10"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
 
-          <div className="fixed inset-y-0 left-0 flex w-[84%] max-w-[320px] flex-col border-r border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] shadow-2xl">
-            <div className="flex h-14 items-center justify-between border-b border-[#E5E7EB] dark:border-[#262D38] px-5">
-              <span className="font-serif text-lg font-bold text-[#111827] dark:text-[#F9FAFB]">
-                {globalSettings.siteTitle || 'Mukitu Inside'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close navigation menu"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[#4B5563] dark:text-[#9CA3AF] hover:bg-[#111827]/5 dark:hover:bg-white/10"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-5 py-6">
-              <nav className="flex flex-col divide-y divide-[#E5E7EB] dark:divide-[#262D38]">
-                {NAV_ITEMS.map((item) => {
-                  const active = isNavActive(route, item.route);
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={() => handleNavClick(item.route)}
-                      className={`flex min-h-[46px] items-center justify-between text-left text-base font-medium transition-colors ${
-                        active
-                          ? 'text-[#0D9488] dark:text-[#2DD4BF]'
-                          : 'text-[#111827] dark:text-[#E5E7EB]'
-                      }`}
-                    >
-                      <span>{item.label}</span>
-                      {active && (
-                        <span className="font-mono text-xs text-[#0D9488] dark:text-[#2DD4BF]">
-                          Active
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-                {isAdminLoggedIn && (
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick({ view: 'admin' })}
-                    className="flex min-h-[46px] items-center justify-between text-left text-base font-medium text-[#0D9488] dark:text-[#2DD4BF]"
-                  >
-                    <span>Admin CMS</span>
-                    <ShieldCheck className="h-4 w-4" />
-                  </button>
-                )}
-              </nav>
-
-              <div className="mt-8 border-t border-[#E5E7EB] dark:border-[#262D38] pt-6 space-y-3">
-                <p className="text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
-                  {globalSettings.tagline}
-                </p>
-                <a
-                  href={safeCtaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#111827] dark:bg-[#0D9488] px-4 text-sm font-medium text-white"
+          {/* Instant Search Bar inside Drawer */}
+          <div className="shrink-0 border-b border-[#E5E7EB] dark:border-[#262D38] px-4 py-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D9488] dark:text-[#2DD4BF]" />
+              <input
+                type="search"
+                value={drawerQuery}
+                onChange={(e) => setDrawerQuery(e.target.value)}
+                placeholder="Search papers, systems, articles..."
+                aria-label="Quick search archive"
+                className="h-11 w-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] pl-9 pr-8 text-sm text-[#111827] dark:text-[#F3F4F6] placeholder:text-[#9CA3AF] focus:border-[#0D9488] focus:outline-none"
+              />
+              {drawerQuery && (
+                <button
+                  type="button"
+                  onClick={() => setDrawerQuery('')}
+                  aria-label="Clear drawer search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center text-[#6B7280]"
                 >
-                  <span>Visit {globalSettings.headerCtaLabel || 'MukiSoft'}</span>
-                  <ArrowUpRight className="h-4 w-4" />
-                </a>
-              </div>
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
+
+            {drawerQuery.trim() && (
+              <div className="mt-2.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] divide-y divide-[#E5E7EB] dark:divide-[#262D38] overflow-hidden">
+                {drawerSearchMatches.length === 0 ? (
+                  <p className="px-3.5 py-3 text-xs text-[#6B7280] dark:text-[#9CA3AF]">
+                    No entries match “{drawerQuery.trim()}”.
+                  </p>
+                ) : (
+                  drawerSearchMatches.map((post) => (
+                    <button
+                      key={post.id}
+                      type="button"
+                      onClick={() =>
+                        handleNavClick({ view: 'post', slug: post.slug })
+                      }
+                      className="flex min-h-[48px] w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.04]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-medium text-[#0D9488] dark:text-[#2DD4BF]">
+                          {post.category}
+                        </p>
+                        <p className="truncate font-serif text-sm font-semibold text-[#111827] dark:text-[#F9FAFB]">
+                          {post.title}
+                        </p>
+                      </div>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 8 Touch-Friendly 48px Navigation Links */}
+          <div className="flex-1 overflow-y-auto px-5 py-3">
+            <nav className="flex flex-col divide-y divide-[#E5E7EB] dark:divide-[#262D38]">
+              {NAV_ITEMS.map((item) => {
+                const active = isNavActive(route, item.route);
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => handleNavClick(item.route)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex min-h-[48px] items-center justify-between text-left text-[15px] font-medium transition-colors ${
+                      active
+                        ? 'text-[#0D9488] dark:text-[#2DD4BF]'
+                        : 'text-[#111827] dark:text-[#E5E7EB]'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {active && (
+                      <span className="font-mono text-[11px] text-[#0D9488] dark:text-[#2DD4BF]">
+                        Active
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              {isAdminLoggedIn && (
+                <button
+                  type="button"
+                  onClick={() => handleNavClick({ view: 'admin' })}
+                  className="flex min-h-[48px] items-center justify-between text-left text-[15px] font-medium text-[#0D9488] dark:text-[#2DD4BF]"
+                >
+                  <span>Admin CMS</span>
+                  <ShieldCheck className="h-4 w-4" />
+                </button>
+              )}
+            </nav>
+          </div>
+
+          {/* Drawer Footer: Theme Toggle + MukiSoft CTA + Safe-Area Padding */}
+          <div className="shrink-0 border-t border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-5 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="flex min-h-[48px] w-full items-center justify-between rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3.5 text-sm font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] transition-colors"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                {isDark ? (
+                  <Sun className="h-4 w-4 text-[#F59E0B]" />
+                ) : (
+                  <Moon className="h-4 w-4 text-[#0D9488]" />
+                )}
+                <span>{isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
+              </span>
+              <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#9CA3AF]">
+                {isDark ? 'Dark' : 'Light'}
+              </span>
+            </button>
+
+            <a
+              href={safeCtaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#111827] dark:bg-[#0D9488] px-4 text-sm font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors"
+            >
+              <span>Visit {globalSettings.headerCtaLabel || 'MukiSoft'}</span>
+              <ArrowUpRight className="h-4 w-4" />
+            </a>
           </div>
         </div>
-      )}
+      </div>
     </>
   );
 }

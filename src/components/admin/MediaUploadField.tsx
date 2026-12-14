@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -36,6 +36,14 @@ export function MediaUploadField({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [previewLoaded, setPreviewLoaded] = useState(false);
+
+  const safePreviewImage = kind === 'image' ? sanitizeImageUrl(value) : undefined;
+  const safePdfUrl = kind === 'pdf' && isSafeHttpUrl(value) ? value.trim() : null;
+
+  useEffect(() => {
+    setPreviewLoaded(false);
+  }, [safePreviewImage]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -58,9 +66,6 @@ export function MediaUploadField({
     setUploadSuccess(true);
     setTimeout(() => setUploadSuccess(false), 2600);
   };
-
-  const safePreviewImage = kind === 'image' ? sanitizeImageUrl(value) : undefined;
-  const safePdfUrl = kind === 'pdf' && isSafeHttpUrl(value) ? value.trim() : null;
 
   return (
     <div className="space-y-2.5">
@@ -93,7 +98,7 @@ export function MediaUploadField({
           type="button"
           disabled={isUploading}
           onClick={() => inputRef.current?.click()}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-[#0D9488]/50 bg-[#0D9488]/10 px-3.5 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#0D9488]/15 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#0D9488]/50 bg-[#0D9488]/10 px-3.5 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#0D9488]/15 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
         >
           {isUploading ? (
             <>
@@ -110,7 +115,7 @@ export function MediaUploadField({
           )}
         </button>
 
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <Link2 className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
           <input
             type="url"
@@ -120,14 +125,14 @@ export function MediaUploadField({
               onChange(e.target.value);
             }}
             placeholder={placeholder}
-            className="h-10 w-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] pl-8 pr-9 font-mono text-xs text-[#111827] dark:text-[#F3F4F6] focus:border-[#0D9488] focus:outline-none"
+            className="h-11 w-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] pl-8 pr-10 font-mono text-xs text-[#111827] dark:text-[#F3F4F6] focus:border-[#0D9488] focus:outline-none"
           />
           {value && (
             <button
               type="button"
               onClick={() => onChange('')}
               aria-label={`Clear ${label}`}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-red-600"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded text-[#9CA3AF] hover:text-red-600"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -152,16 +157,23 @@ export function MediaUploadField({
       {/* Live Preview */}
       {kind === 'image' && safePreviewImage && (
         <div className="flex items-center gap-3 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-2.5">
-          <img
-            src={safePreviewImage}
-            alt={`${label} preview`}
-            referrerPolicy="no-referrer"
-            className={
-              previewShape === 'avatar'
-                ? 'h-16 w-16 rounded-sm object-cover border border-[#E5E7EB] dark:border-[#262D38] shrink-0'
-                : 'h-16 w-28 rounded-sm object-cover border border-[#E5E7EB] dark:border-[#262D38] shrink-0'
-            }
-          />
+          <div
+            className={`relative overflow-hidden rounded-sm border border-[#E5E7EB] dark:border-[#262D38] bg-[#EAE6DC] dark:bg-[#1B222D] shrink-0 ${
+              previewShape === 'avatar' ? 'h-16 w-16' : 'h-16 w-28'
+            }`}
+          >
+            <img
+              src={safePreviewImage}
+              alt={`${label} preview`}
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              decoding="async"
+              onLoad={() => setPreviewLoaded(true)}
+              className={`h-full w-full object-cover transition-opacity duration-300 ${
+                previewLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-[#111827] dark:text-[#F9FAFB]">
               Live Preview Ready

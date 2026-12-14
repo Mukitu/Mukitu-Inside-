@@ -5,10 +5,12 @@ import {
   ArrowUpRight,
   BookOpen,
   Check,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
   Link2,
+  List,
 } from 'lucide-react';
 import type { AppRoute, AuthorProfile, Post } from '../types/content';
 import { formatPostDate } from '../services/postsService';
@@ -50,8 +52,13 @@ export function ArticleDetailView({
 }: ArticleDetailViewProps) {
   const [readProgress, setReadProgress] = useState(0);
   const [activeSectionId, setActiveSectionId] = useState<string>('');
+  const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [bibtexCopied, setBibtexCopied] = useState(false);
+
+  useEffect(() => {
+    setMobileTocOpen(false);
+  }, [post.slug]);
 
   const isTagCategory =
     post.category === 'Projects' || post.category === 'Articles';
@@ -163,7 +170,7 @@ export function ArticleDetailView({
   };
 
   const handleCopyLink = async () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}#/post/${post.slug}`;
+    const shareUrl = `${window.location.origin}/post/${encodeURIComponent(post.slug)}`;
     if (await copyText(shareUrl)) {
       setLinkCopied(true);
       setTimeout(() => setLinkCopied(false), 2200);
@@ -269,7 +276,7 @@ export function ArticleDetailView({
                 </span>
               </div>
 
-              <h1 className="mt-3 font-serif text-3xl sm:text-[2.45rem] font-semibold leading-[1.16] tracking-tight text-[#111827] dark:text-[#F9FAFB]">
+              <h1 className="mt-3 font-serif text-2xl sm:text-3xl md:text-[2.45rem] font-semibold leading-[1.16] tracking-tight text-[#111827] dark:text-[#F9FAFB] break-words">
                 {post.title}
               </h1>
 
@@ -289,7 +296,7 @@ export function ArticleDetailView({
                 </div>
               ) : (
                 post.subtitle && (
-                  <p className="mt-4 text-base sm:text-lg leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
+                  <p className="mt-4 text-base sm:text-lg leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
                     {post.subtitle}
                   </p>
                 )
@@ -310,7 +317,7 @@ export function ArticleDetailView({
                       href={sanitizeHref(post.external_url)!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-[#111827] dark:bg-[#0D9488] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[#111827] dark:bg-[#0D9488] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0"
                     >
                       <BookOpen className="h-3.5 w-3.5" />
                       <span>{getExternalLinkLabel(post.external_url!)}</span>
@@ -323,7 +330,7 @@ export function ArticleDetailView({
                       href={sanitizeHref(post.repo_url)!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3.5 py-2 text-xs font-medium text-[#111827] dark:text-[#E5E7EB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3.5 py-2 text-xs font-medium text-[#111827] dark:text-[#E5E7EB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       <span>GitHub Repository</span>
@@ -335,7 +342,7 @@ export function ArticleDetailView({
                     <button
                       type="button"
                       onClick={handleCopyBibtex}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3.5 py-2 text-xs font-medium text-[#111827] dark:text-[#E5E7EB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3.5 py-2 text-xs font-medium text-[#111827] dark:text-[#E5E7EB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
                     >
                       {bibtexCopied ? (
                         <>
@@ -355,6 +362,71 @@ export function ArticleDetailView({
                 </div>
               )}
             </header>
+
+            {/* Mobile & Tablet Collapsible "On This Page" TOC Accordion Drawer (< 1024px) */}
+            {tocItems.length > 0 && (
+              <div className="lg:hidden mt-6 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileTocOpen((prev) => !prev)}
+                  aria-expanded={mobileTocOpen}
+                  aria-controls="mobile-toc-panel"
+                  className="flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-semibold text-[#111827] dark:text-[#F9FAFB] hover:bg-[#FAF9F6] dark:hover:bg-[#19202A] transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <List className="h-4 w-4 text-[#0D9488] dark:text-[#2DD4BF]" />
+                    <span>On This Page</span>
+                    <span className="font-mono text-[11px] font-normal text-[#6B7280] dark:text-[#9CA3AF]">
+                      ({tocItems.length})
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-[#6B7280] dark:text-[#9CA3AF]">
+                    <span className="font-mono text-[11px] tabular-nums">
+                      {Math.round(readProgress)}%
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform duration-200 ${
+                        mobileTocOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </span>
+                </button>
+                {mobileTocOpen && (
+                  <nav
+                    id="mobile-toc-panel"
+                    aria-label="Mobile table of contents"
+                    className="border-t border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0F131A] px-3 py-2"
+                  >
+                    <ul className="space-y-0.5 text-xs">
+                      {tocItems.map((item) => {
+                        const active = activeSectionId === item.id;
+                        return (
+                          <li
+                            key={item.id}
+                            className={item.level === 3 ? 'pl-3' : undefined}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                scrollToSection(item.id);
+                                setMobileTocOpen(false);
+                              }}
+                              className={`flex min-h-[42px] w-full items-center rounded px-2.5 py-2 text-left leading-snug transition-colors ${
+                                active
+                                  ? 'bg-[#0D9488]/10 font-semibold text-[#0D9488] dark:text-[#2DD4BF]'
+                                  : 'text-[#374151] dark:text-[#D1D5DB] hover:bg-[#FFFFFF] dark:hover:bg-[#141920]'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </nav>
+                )}
+              </div>
+            )}
 
             {sanitizeImageUrl(post.cover_image_url) && (
               <figure className="my-8">
@@ -394,10 +466,10 @@ export function ArticleDetailView({
               <section
                 id="sec-bibtex"
                 aria-label="BibTeX Citation"
-                className="scroll-mt-28 mt-12 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden"
+                className="scroll-mt-28 mt-12 max-w-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0F131A] px-5 py-3.5">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0F131A] px-4 sm:px-5 py-3.5">
+                  <div className="min-w-0">
                     <h2 className="font-sans text-xs font-semibold text-[#111827] dark:text-[#F9FAFB]">
                       Cite This Paper (BibTeX)
                     </h2>
@@ -410,7 +482,7 @@ export function ArticleDetailView({
                     <button
                       type="button"
                       onClick={handleCopyBibtex}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#0D9488] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#0F766E] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-[#0D9488] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#0F766E] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0"
                     >
                       {bibtexCopied ? (
                         <>
@@ -428,14 +500,14 @@ export function ArticleDetailView({
                     <button
                       type="button"
                       onClick={handleDownloadBibtex}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3.5 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3.5 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
                     >
                       <Download className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
-                      <span>Download Citation (.bib)</span>
+                      <span>Download .bib</span>
                     </button>
                   </div>
                 </div>
-                <pre className="overflow-x-auto p-5 font-mono text-xs sm:text-[13px] leading-relaxed text-[#1F2937] dark:text-[#E5E7EB]">
+                <pre className="max-w-full overflow-x-auto p-4 sm:p-5 font-mono text-xs sm:text-[13px] leading-relaxed text-[#1F2937] dark:text-[#E5E7EB]">
                   <code>{post.bibtex}</code>
                 </pre>
               </section>

@@ -24,7 +24,10 @@ import { ContactView } from './components/ContactView';
 import { Footer } from './components/Footer';
 import { SearchModal } from './components/SearchModal';
 import { LegalModal } from './components/LegalModal';
-import { PersonSchemaInjector } from './components/PersonSchemaInjector';
+import {
+  PersonSchemaInjector,
+  routeToCanonicalPath,
+} from './components/PersonSchemaInjector';
 import { AdminLoginView } from './components/admin/AdminLoginView';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 
@@ -35,26 +38,61 @@ const VALID_CATEGORIES: PostCategory[] = [
   'Articles',
 ];
 
-function parseInitialRoute(): AppRoute {
-  const pathname = window.location.pathname.replace(/\/+$/, '');
-  const rawHash = window.location.hash.replace(/^#\/?/, '');
+const PATH_TO_CATEGORY: Record<string, PostCategory> = {
+  '/research': 'Research',
+  '/ai-systems': 'AI & Systems',
+  '/projects': 'Projects',
+  '/articles': 'Articles',
+  '/notes': 'Articles',
+};
 
-  if (pathname === '/admin' || rawHash === 'admin') {
-    return { view: 'admin' };
+/**
+ * Supports BOTH clean Vercel production paths (`/research`, `/ai-systems`, `/cv`, `/admin`, `/post/:slug`)
+ * and legacy hash links (`#/cv`, `#/category/Research`, `#/post/:slug`).
+ */
+function parseCurrentRoute(): AppRoute {
+  const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+  if (rawHash) {
+    if (rawHash === 'home') return { view: 'home' };
+    if (rawHash === 'cv') return { view: 'cv' };
+    if (rawHash === 'about') return { view: 'about' };
+    if (rawHash === 'contact') return { view: 'contact' };
+    if (rawHash === 'admin') return { view: 'admin' };
+
+    if (rawHash.startsWith('post/')) {
+      const slug = decodeURIComponent(rawHash.slice('post/'.length));
+      if (slug) return { view: 'post', slug };
+    }
+
+    if (rawHash.startsWith('category/')) {
+      const rawCat = decodeURIComponent(rawHash.slice('category/'.length));
+      const cat = (rawCat === 'Notes' ? 'Articles' : rawCat) as PostCategory;
+      if (VALID_CATEGORIES.includes(cat)) {
+        return { view: 'category', category: cat };
+      }
+    }
   }
 
-  if (!rawHash || rawHash === 'home') return { view: 'home' };
-  if (rawHash === 'cv') return { view: 'cv' };
-  if (rawHash === 'about') return { view: 'about' };
-  if (rawHash === 'contact') return { view: 'contact' };
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const lowerPath = pathname.toLowerCase();
 
-  if (rawHash.startsWith('post/')) {
-    const slug = decodeURIComponent(rawHash.slice('post/'.length));
+  if (lowerPath === '/' || lowerPath === '/home') return { view: 'home' };
+  if (lowerPath === '/cv') return { view: 'cv' };
+  if (lowerPath === '/about') return { view: 'about' };
+  if (lowerPath === '/contact') return { view: 'contact' };
+  if (lowerPath === '/admin') return { view: 'admin' };
+
+  if (PATH_TO_CATEGORY[lowerPath]) {
+    return { view: 'category', category: PATH_TO_CATEGORY[lowerPath] };
+  }
+
+  if (lowerPath.startsWith('/post/')) {
+    const slug = decodeURIComponent(pathname.slice('/post/'.length));
     if (slug) return { view: 'post', slug };
   }
 
-  if (rawHash.startsWith('category/')) {
-    const rawCat = decodeURIComponent(rawHash.slice('category/'.length));
+  if (lowerPath.startsWith('/category/')) {
+    const rawCat = decodeURIComponent(pathname.slice('/category/'.length));
     const cat = (rawCat === 'Notes' ? 'Articles' : rawCat) as PostCategory;
     if (VALID_CATEGORIES.includes(cat)) {
       return { view: 'category', category: cat };
@@ -64,25 +102,6 @@ function parseInitialRoute(): AppRoute {
   return { view: 'home' };
 }
 
-function routeToHash(route: AppRoute): string {
-  switch (route.view) {
-    case 'home':
-      return '#/';
-    case 'cv':
-      return '#/cv';
-    case 'about':
-      return '#/about';
-    case 'contact':
-      return '#/contact';
-    case 'admin':
-      return '#/admin';
-    case 'category':
-      return `#/category/${encodeURIComponent(route.category)}`;
-    case 'post':
-      return `#/post/${encodeURIComponent(route.slug)}`;
-  }
-}
-
 function sortByNewest(items: Post[]): Post[] {
   return [...items].sort(
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
@@ -90,7 +109,7 @@ function sortByNewest(items: Post[]): Post[] {
 }
 
 export default function App() {
-  const [route, setRoute] = useState<AppRoute>(() => parseInitialRoute());
+  const [route, setRoute] = useState<AppRoute>(() => parseCurrentRoute());
   const [isDark, setIsDark] = useState<boolean>(() =>
     typeof document !== 'undefined'
       ? document.documentElement.classList.contains('dark')
@@ -220,14 +239,19 @@ export default function App() {
     };
   }, [loadPosts]);
 
-  // Listen for browser back/forward hash navigation
+  // Listen for browser back/forward navigation (History API popstate + hashchange)
   useEffect(() => {
-    const onHashChange = () => {
-      setRoute(parseInitialRoute());
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    const syncRoute = () => {
+      setRoute(parseCurrentRoute());
+      setMobileMenuOpen(false);
+      window.scrollTo({ top: 0, behavior: 'auto' });
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
   }, []);
 
   // Keyboard shortcut Cmd+K / Ctrl+K for instant search modal
@@ -257,17 +281,18 @@ export default function App() {
   }, []);
 
   const navigate = useCallback((nextRoute: AppRoute) => {
-    const nextHash = routeToHash(nextRoute);
-    if (
-      window.location.pathname.replace(/\/+$/, '') === '/admin' &&
-      nextRoute.view !== 'admin'
-    ) {
-      window.history.replaceState(null, '', `/${nextHash}`);
-    } else if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
+    const nextPath = routeToCanonicalPath(nextRoute);
+    try {
+      if (window.location.pathname !== nextPath || window.location.hash) {
+        window.history.pushState(null, '', nextPath);
+      }
+    } catch {
+      // Fallback safely if History API is restricted in a sandboxed iframe
+      window.location.hash = `#${nextPath}`;
     }
     setRoute(nextRoute);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   const handleSignOut = useCallback(async () => {
@@ -295,17 +320,19 @@ export default function App() {
   }, [activePost, posts]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#111827] dark:bg-[#0D1014] dark:text-[#F3F4F6] transition-colors duration-200">
-      {/* Live Schema.org Person + ProfilePage JSON-LD & Dynamic Document Title */}
+    <div className="min-h-dvh flex flex-col max-w-full overflow-x-clip bg-[#FAF9F6] text-[#111827] dark:bg-[#0D1014] dark:text-[#F3F4F6] transition-colors duration-200">
+      {/* Live Schema.org Person + ProfilePage + Article JSON-LD & Dynamic SEO Meta */}
       <PersonSchemaInjector
         seo={siteSettings.seo_person}
         globalSettings={siteSettings.global}
-        activeView={route.view}
+        route={route}
+        activePost={activePost}
       />
 
       <Header
         route={route}
         globalSettings={siteSettings.global}
+        posts={posts}
         isAdminLoggedIn={isAdminLoggedIn}
         onNavigate={navigate}
         isDark={isDark}
@@ -315,7 +342,7 @@ export default function App() {
         setMobileMenuOpen={setMobileMenuOpen}
       />
 
-      <main className="flex-1">
+      <main className="flex-1 min-w-0">
         {route.view === 'home' && (
           <HomeView
             homeSettings={siteSettings.home}
@@ -344,11 +371,15 @@ export default function App() {
 
         {route.view === 'post' &&
           (isLoading ? (
-            <div className="mx-auto max-w-[780px] px-4 py-16 animate-pulse space-y-4">
+            <div className="mx-auto max-w-[780px] px-4 py-14 sm:py-16 animate-pulse space-y-5">
               <div className="h-4 w-36 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
-              <div className="h-9 w-3/4 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
-              <div className="h-4 w-full rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
-              <div className="h-4 w-5/6 rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
+              <div className="h-10 w-5/6 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
+              <div className="aspect-[16/9] w-full rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
+              <div className="space-y-3 pt-2">
+                <div className="h-4 w-full rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
+                <div className="h-4 w-11/12 rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
+                <div className="h-4 w-4/5 rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
+              </div>
             </div>
           ) : activePost ? (
             <ArticleDetailView
@@ -369,7 +400,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigate({ view: 'home' })}
-                className="mt-5 inline-flex min-h-[40px] items-center rounded-full bg-[#111827] dark:bg-[#0D9488] px-5 py-2 text-xs font-medium text-white hover:bg-[#0D9488] transition-colors"
+                className="mt-5 inline-flex min-h-[44px] items-center rounded-full bg-[#111827] dark:bg-[#0D9488] px-5 py-2 text-xs font-medium text-white hover:bg-[#0D9488] transition-colors"
               >
                 Return to Home
               </button>
@@ -402,8 +433,9 @@ export default function App() {
 
         {route.view === 'admin' &&
           (!authReady ? (
-            <div className="mx-auto max-w-[480px] px-4 py-24 text-center text-xs text-[#6B7280]">
-              Checking administrator session…
+            <div className="mx-auto max-w-[480px] px-4 py-24 text-center space-y-3 animate-pulse">
+              <div className="mx-auto h-5 w-44 rounded bg-[#E5E7EB] dark:bg-[#262D38]" />
+              <div className="mx-auto h-3 w-60 rounded bg-[#F1EFE9] dark:bg-[#1D2430]" />
             </div>
           ) : isAdminLoggedIn ? (
             <AdminDashboard

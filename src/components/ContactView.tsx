@@ -181,8 +181,8 @@ export function ContactView({ contactSettings, seoPerson }: ContactViewProps) {
 
       {/* Real Supabase Inquiry Form + Verified Links */}
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-10">
-        <div className="lg:col-span-8">
-          <div className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-6 sm:p-8">
+        <div className="min-w-0 lg:col-span-8">
+          <div className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-5 sm:p-8">
             <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#111827] dark:text-[#F9FAFB]">
               Send an Inquiry
             </h2>
@@ -195,12 +195,12 @@ export function ContactView({ contactSettings, seoPerson }: ContactViewProps) {
                 <span className="font-semibold text-[#111827] dark:text-[#F9FAFB]">
                   Configuration Notice:
                 </span>{' '}
-                Configure <span className="font-mono">VITE_SUPABASE_URL</span> and{' '}
-                <span className="font-mono">VITE_SUPABASE_ANON_KEY</span> to enable live form
+                Configure <span className="font-mono break-all">VITE_SUPABASE_URL</span> and{' '}
+                <span className="font-mono break-all">VITE_SUPABASE_ANON_KEY</span> to enable live form
                 submissions, or email{' '}
                 <a
                   href={`mailto:${contactSettings.academicEmail}`}
-                  className="font-mono text-[#0D9488] dark:text-[#2DD4BF] underline"
+                  className="font-mono text-[#0D9488] dark:text-[#2DD4BF] underline break-all"
                 >
                   {contactSettings.academicEmail}
                 </a>{' '}
@@ -355,9 +355,9 @@ export function ContactView({ contactSettings, seoPerson }: ContactViewProps) {
                   {targetEmail && (
                     <a
                       href={`mailto:${targetEmail}`}
-                      className="text-xs text-[#6B7280] dark:text-[#9CA3AF] hover:text-[#0D9488] dark:hover:text-[#2DD4BF]"
+                      className="text-xs text-[#6B7280] dark:text-[#9CA3AF] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] break-all"
                     >
-                      Or email <span className="font-mono">{targetEmail}</span> directly
+                      Or email <span className="font-mono break-all">{targetEmail}</span> directly
                     </a>
                   )}
                 </div>
@@ -367,7 +367,7 @@ export function ContactView({ contactSettings, seoPerson }: ContactViewProps) {
         </div>
 
         {/* Academic & Organization Directory Sidebar */}
-        <aside className="lg:col-span-4 space-y-6">
+        <aside className="min-w-0 lg:col-span-4 space-y-6">
           {safeSameAs.length > 0 && (
             <div className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-6">
               <h2 className="font-serif text-lg font-semibold text-[#111827] dark:text-[#F9FAFB]">

@@ -70,9 +70,9 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
   };
 
   return (
-    <div className="mx-auto max-w-[920px] px-4 sm:px-6 lg:px-8 py-10 sm:py-14 cv-print-container">
+    <div className="mx-auto max-w-[920px] px-3 sm:px-6 lg:px-8 py-8 sm:py-14 cv-print-container">
       {/* Top Action Bar (Hidden in Print) */}
-      <div className="no-print mb-7 flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-5 py-3.5">
+      <div className="no-print mb-6 sm:mb-7 flex flex-wrap items-center justify-between gap-3 sm:gap-4 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-4 sm:px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <span className="font-semibold text-[#111827] dark:text-[#F9FAFB]">
             Curriculum Vitae
@@ -99,7 +99,7 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
           <button
             type="button"
             onClick={handleDownloadTex}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3.5 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3.5 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] transition-colors whitespace-nowrap shrink-0"
           >
             <Code2 className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
             <span>Download .tex</span>
@@ -110,7 +110,7 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
               href={safePdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3.5 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3.5 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] transition-colors whitespace-nowrap shrink-0"
             >
               <FileDown className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
               <span>Download PDF</span>
@@ -120,7 +120,7 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#111827] dark:bg-[#0D9488] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111827] dark:bg-[#0D9488] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Print / Save as PDF</span>
@@ -129,14 +129,14 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
       </div>
 
       {/* Authentic LaTeX / Overleaf Academic CV Sheet */}
-      <div className="rounded-sm border border-[#D1D5DB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#12171E] p-7 sm:p-12 lg:p-14 shadow-[0_1px_3px_rgba(0,0,0,0.04)] cv-sheet">
+      <div className="max-w-full overflow-hidden rounded-sm border border-[#D1D5DB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#12171E] p-4 sm:p-10 lg:p-14 shadow-[0_1px_3px_rgba(0,0,0,0.04)] cv-sheet">
         {isLatexMode ? (
           <LatexCvRenderer source={cvSettings.latexSource} />
         ) : (
-          <div className="latex-cv-paper text-[14.5px] leading-[1.52] text-[#1F2937] dark:text-[#E5E7EB] print:text-[#111827]">
+          <div className="latex-cv-paper text-[14px] sm:text-[14.5px] leading-[1.52] text-[#1F2937] dark:text-[#E5E7EB] print:text-[#111827] break-words">
             {/* Centered Classic LaTeX Header */}
             <header className="cv-sheet-header text-center pb-4 border-b border-[#111827]/25 dark:border-[#4B5563]/60 print:border-[#111827]/35">
-              <h1 className="text-[1.9rem] sm:text-[2.15rem] font-bold tracking-tight text-[#111827] dark:text-[#F9FAFB] print:text-[#111827]">
+              <h1 className="text-[1.6rem] sm:text-[2.15rem] font-bold tracking-tight text-[#111827] dark:text-[#F9FAFB] print:text-[#111827] break-words">
                 {cvSettings.fullName}
                 {cvSettings.bengaliName && (
                   <span className="block sm:inline font-normal text-base sm:text-lg text-[#4B5563] dark:text-[#9CA3AF] print:text-[#4B5563] sm:ml-2">
@@ -146,19 +146,19 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
               </h1>
 
               {cvSettings.headline && (
-                <p className="mt-1.5 text-[13.5px] italic text-[#374151] dark:text-[#CBD5E1] print:text-[#374151]">
+                <p className="mt-1.5 text-[13px] sm:text-[13.5px] italic text-[#374151] dark:text-[#CBD5E1] print:text-[#374151] break-words">
                   {cvSettings.headline}
                 </p>
               )}
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[12.5px] text-[#374151] dark:text-[#CBD5E1] print:text-[#1F2937]">
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[12px] sm:text-[12.5px] text-[#374151] dark:text-[#CBD5E1] print:text-[#1F2937]">
                 {cvSettings.location && <span>{cvSettings.location}</span>}
                 {cvSettings.emails.map((addr) => (
-                  <span key={addr} className="inline-flex items-center gap-2.5">
+                  <span key={addr} className="inline-flex max-w-full items-center gap-2">
                     <span aria-hidden="true">·</span>
                     <a
                       href={`mailto:${addr}`}
-                      className="text-[#0F766E] dark:text-[#2DD4BF] print:text-[#111827] hover:underline underline-offset-2"
+                      className="text-[#0F766E] dark:text-[#2DD4BF] print:text-[#111827] hover:underline underline-offset-2 break-all"
                     >
                       {addr}
                     </a>
@@ -168,19 +168,19 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
                   const safeUrl = sanitizeHref(rawUrl);
                   const display = rawUrl.replace(/^https?:\/\//, '');
                   return (
-                    <span key={rawUrl} className="inline-flex items-center gap-2.5">
+                    <span key={rawUrl} className="inline-flex max-w-full items-center gap-2">
                       <span aria-hidden="true">·</span>
                       {safeUrl ? (
                         <a
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[#0F766E] dark:text-[#2DD4BF] print:text-[#111827] hover:underline underline-offset-2"
+                          className="text-[#0F766E] dark:text-[#2DD4BF] print:text-[#111827] hover:underline underline-offset-2 break-all"
                         >
                           {display}
                         </a>
                       ) : (
-                        <span>{display}</span>
+                        <span className="break-all">{display}</span>
                       )}
                     </span>
                   );
