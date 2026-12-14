@@ -1,0 +1,194 @@
+import { useState } from 'react';
+import type { PostCategory } from '../types/content';
+import { sanitizeImageUrl } from '../utils/url';
+
+interface EditorialMediaProps {
+  src?: string;
+  alt: string;
+  category: PostCategory;
+  aspectClass?: string;
+  className?: string;
+  priority?: boolean;
+}
+
+/**
+ * Resilient editorial visual frame:
+ * - Renders high-resolution generated editorial artwork when `src` is present.
+ * - Falls back cleanly (or renders intentionally for schematic research notes)
+ *   to an archival architectural SVG plate so there are never broken image boxes.
+ */
+export function EditorialMedia({
+  src,
+  alt,
+  category,
+  aspectClass = 'aspect-[4/3]',
+  className = '',
+  priority = false,
+}: EditorialMediaProps) {
+  const [hasError, setHasError] = useState(false);
+  const safeSrc = sanitizeImageUrl(src);
+
+  const showFallback = !safeSrc || hasError;
+
+  return (
+    <div
+      className={`relative overflow-hidden bg-[#F1EFE9] dark:bg-[#161C24] border border-[#E5E7EB] dark:border-[#262D38] ${aspectClass} ${className}`}
+    >
+      {!showFallback ? (
+        <img
+          src={safeSrc}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          loading={priority ? 'eager' : 'lazy'}
+          onError={() => setHasError(true)}
+          className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.025]"
+        />
+      ) : (
+        <div
+          role="img"
+          aria-label={alt}
+          className="flex h-full w-full items-center justify-center bg-[#F4F1EA] dark:bg-[#131820] p-6"
+        >
+          <svg
+            viewBox="0 0 420 260"
+            className="h-full w-full max-w-[380px] text-[#111827] dark:text-[#E5E7EB]"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            {/* Subtle architectural archival grid */}
+            <defs>
+              <pattern
+                id="editorial-grid"
+                width="28"
+                height="28"
+                patternUnits="userSpaceOnUse"
+              >
+                <path
+                  d="M 28 0 L 0 0 0 28"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeOpacity="0.08"
+                  strokeWidth="1"
+                />
+              </pattern>
+            </defs>
+            <rect width="420" height="260" fill="url(#editorial-grid)" />
+
+            {/* Deterministic 4-stage pipeline diagram */}
+            <line
+              x1="44"
+              y1="130"
+              x2="376"
+              y2="130"
+              stroke="#0D9488"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
+              strokeOpacity="0.7"
+            />
+
+            {/* Stage 1: Hash Manifest */}
+            <rect
+              x="28"
+              y="98"
+              width="74"
+              height="64"
+              rx="4"
+              className="fill-[#FFFFFF] dark:fill-[#1A212C] stroke-[#D1D5DB] dark:stroke-[#334155]"
+              strokeWidth="1.2"
+            />
+            <circle cx="65" cy="122" r="8" stroke="#0D9488" strokeWidth="1.5" />
+            <path d="M53 144 H77" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.5" />
+
+            {/* Stage 2: Fold Isolation */}
+            <rect
+              x="126"
+              y="88"
+              width="78"
+              height="84"
+              rx="4"
+              className="fill-[#FFFFFF] dark:fill-[#1A212C] stroke-[#0D9488]"
+              strokeWidth="1.4"
+            />
+            <rect
+              x="138"
+              y="102"
+              width="54"
+              height="14"
+              rx="2"
+              fill="#0D9488"
+              fillOpacity="0.18"
+            />
+            <rect
+              x="138"
+              y="123"
+              width="54"
+              height="14"
+              rx="2"
+              fill="#D97706"
+              fillOpacity="0.22"
+            />
+            <rect
+              x="138"
+              y="144"
+              width="38"
+              height="14"
+              rx="2"
+              fill="#0D9488"
+              fillOpacity="0.14"
+            />
+
+            {/* Stage 3: Seed Lock */}
+            <rect
+              x="228"
+              y="98"
+              width="74"
+              height="64"
+              rx="4"
+              className="fill-[#FFFFFF] dark:fill-[#1A212C] stroke-[#D1D5DB] dark:stroke-[#334155]"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M254 126 L263 135 L278 117"
+              stroke="#D97706"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path d="M248 146 H282" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.5" />
+
+            {/* Stage 4: Ledger */}
+            <rect
+              x="324"
+              y="98"
+              width="68"
+              height="64"
+              rx="4"
+              className="fill-[#FFFFFF] dark:fill-[#1A212C] stroke-[#D1D5DB] dark:stroke-[#334155]"
+              strokeWidth="1.2"
+            />
+            <path d="M338 118 H378" stroke="#0D9488" strokeWidth="1.5" />
+            <path d="M338 130 H370" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.5" />
+            <path d="M338 142 H374" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.5" />
+
+            {/* Corner registration ticks */}
+            <path d="M12 24 V12 H24" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1" />
+            <path d="M396 12 H408 V24" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1" />
+            <path d="M12 236 V248 H24" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1" />
+            <path d="M396 248 H408 V236" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1" />
+
+            <text
+              x="210"
+              y="224"
+              textAnchor="middle"
+              className="fill-[#6B7280] dark:fill-[#9CA3AF] font-mono text-[10px]"
+            >
+              {category === 'Notes'
+                ? 'FIG. 06 — DETERMINISTIC PIPELINE ARCHITECTURE'
+                : 'ARCHIVAL RESEARCH PLATE'}
+            </text>
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}
