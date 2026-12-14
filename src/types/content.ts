@@ -161,15 +161,41 @@ export interface CvSettings {
 }
 
 export interface AboutPlatformItem {
+  id?: string;
   name: string;
   domain: string;
   summary: string;
   url: string;
 }
 
+export interface AboutProfileLink {
+  id: string;
+  label: string;
+  url: string;
+}
+
+export interface AboutNarrativeSection {
+  id: string;
+  heading: string;
+  content: string;
+}
+
+export interface AboutHighlightBlock {
+  id: string;
+  eyebrow: string;
+  heading: string;
+  description: string;
+  imageUrl?: string;
+  items: string[];
+  ctaLabel?: string;
+  ctaUrl?: string;
+}
+
 export interface AboutSettings {
   eyebrow: string;
   heading: string;
+  bengaliName: string;
+  siteTag: string;
   subtitle: string;
   monogram: string;
   avatarUrl: string;
@@ -180,12 +206,17 @@ export interface AboutSettings {
   phdTargetTitle: string;
   phdTargetDetail: string;
   location: string;
+  profileLinks: AboutProfileLink[];
   narrativeHeading: string;
   narrativeParagraphs: string[];
+  customSections: AboutNarrativeSection[];
+  highlights: AboutHighlightBlock[];
   teamEyebrow: string;
   teamHeading: string;
   teamDescription: string;
   teamMembers: string[];
+  platformsHeading: string;
+  platformsSubtitle: string;
   platforms: AboutPlatformItem[];
 }
 

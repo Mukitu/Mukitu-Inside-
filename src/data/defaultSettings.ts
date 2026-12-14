@@ -8,7 +8,7 @@ const DEFAULT_CV_STRUCTURED: Omit<CvSettings, 'renderMode' | 'latexSource'> = {
   fullName: 'Mukitu Islam Nishat',
   bengaliName: 'মুকিতু ইসলাম নিশাত',
   headline:
-    'B.Sc. in Computer Science & Engineering Candidate (Expected Jan 28, 2028), Bangladesh · Prospective U.S. Ph.D. Applicant (Fall 2028)',
+    'B.Sc. in Computer Science & Engineering Candidate (Expected Dec 31, 2027), Bangladesh · Prospective U.S. Ph.D. Applicant (Fall 2028)',
   location: 'Bangladesh',
   emails: ['mukituislamnishat@gmail.com', 'contact@mukisoft.tech'],
   websites: ['https://mukisoft.tech', 'https://mukituinside.dev'],
@@ -18,7 +18,7 @@ const DEFAULT_CV_STRUCTURED: Omit<CvSettings, 'renderMode' | 'latexSource'> = {
   education: [
     {
       id: 'edu-nbiu',
-      period: 'Expected Jan 28, 2028',
+      period: 'Expected Dec 31, 2027',
       degree: 'B.Sc. in Computer Science and Engineering (CSE)',
       institution: 'North Bengal International University (NBIU), Bangladesh · 27th Batch',
       details:
@@ -152,10 +152,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsBundle = {
     heroTitle: 'Mukitu Islam Nishat',
     heroAlternateName: 'মুকিতু ইসলাম নিশাত',
     heroBio:
-      'B.Sc. in Computer Science & Engineering candidate at North Bengal International University (27th Batch, expected January 28, 2028) and Founder of MukiSoft Technology, researching applied machine learning, volatility-gated financial inference, and scalable AI systems.',
-    profileShortAffiliation: "NBIU CSE '28 · Bangladesh",
+      'B.Sc. in Computer Science & Engineering candidate at North Bengal International University (27th Batch, expected December 31, 2027) and Founder of MukiSoft Technology, researching applied machine learning, volatility-gated financial inference, and scalable AI systems.',
+    profileShortAffiliation: "NBIU CSE '27 · Bangladesh",
     academicStatus:
-      'B.Sc. CSE Candidate, North Bengal International University (Expected Jan 28, 2028)',
+      'B.Sc. CSE Candidate, North Bengal International University (Expected Dec 31, 2027)',
     nasaMilestoneTitle: 'NASA Space Apps 2026 Global Nominee',
     nasaMilestoneDetail:
       'Team Leader, ASTEROID AVENGERS (with Md Hazrat Ali, Md Forid Sheikh, Md. Tamim Iqbal & Nafisha Tabassum Supti)',
@@ -215,24 +215,64 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsBundle = {
   about: {
     eyebrow: 'Author Monograph & Research Statement',
     heading: 'About Mukitu Islam Nishat',
+    bengaliName: 'মুকিতু ইসলাম নিশাত',
+    siteTag: 'mukituinside.dev',
     subtitle: 'মুকিতু ইসলাম নিশাত · mukituinside.dev',
     monogram: 'MN',
     avatarUrl: '',
-    affiliationShort: "NBIU CSE '28",
+    affiliationShort: "NBIU CSE '27",
     affiliationDetail:
-      'North Bengal International University · 27th Batch (Expected Jan 28, 2028)',
+      'North Bengal International University · 27th Batch (Expected Dec 31, 2027)',
     organizationName: 'MukiSoft Technology',
     organizationDetail: 'Founder & Software Developer (mukisoft.tech)',
     phdTargetTitle: 'Fall 2028 U.S. Ph.D. Applicant',
     phdTargetDetail: 'Computer Science, AI & Data-Driven Systems',
     location: 'Bangladesh',
+    profileLinks: [
+      { id: 'lnk-ssrn', label: 'SSRN', url: 'https://ssrn.com/abstract=7405518' },
+      {
+        id: 'lnk-scholar',
+        label: 'Google Scholar',
+        url: 'https://scholar.google.com/scholar?q=Mukitu+Islam+Nishat',
+      },
+      {
+        id: 'lnk-github',
+        label: 'GitHub',
+        url: 'https://github.com/mukituislamnishat',
+      },
+      {
+        id: 'lnk-mukisoft',
+        label: 'MukiSoft Technology',
+        url: 'https://mukisoft.tech',
+      },
+    ],
     narrativeHeading:
       'From Production AI Systems in Bangladesh to Doctoral Computer Science Research',
     narrativeParagraphs: [
-      'My path into computer science research began with a pragmatic engineering question: why do machine learning models that look compelling in notebooks so often fail when deployed into noisy, bandwidth-limited, or high-friction real-world environments? As a B.Sc. in Computer Science & Engineering candidate at North Bengal International University (NBIU, 27th Batch, expected graduation January 28, 2028), I have pursued both sides of that question—shipping live software systems through MukiSoft Technology while formalizing the underlying failure modes into reproducible academic research.',
+      'My path into computer science research began with a pragmatic engineering question: why do machine learning models that look compelling in notebooks so often fail when deployed into noisy, bandwidth-limited, or high-friction real-world environments? As a B.Sc. in Computer Science & Engineering candidate at North Bengal International University (NBIU, 27th Batch, expected completion December 31, 2027), I have pursued both sides of that question—shipping live software systems through MukiSoft Technology while formalizing the underlying failure modes into reproducible academic research.',
       'Through MukiSoft Technology (mukisoft.tech), I designed and deployed three complementary web ecosystems: MukiSoft Stock AI (stock.mukisoft.tech) for quantitative analytics on the Dhaka and Chittagong Stock Exchanges; MUKI AI (ai.mukisoft.tech) for lightweight, structured AI utilities; and SkillProof (skillproof.top) for verified, artifact-backed career passports—alongside earlier mobile applications published via bdapps (Quiz App BD and Skill Proof).',
       'Observing firsthand how brokerage spreads and thin-volume whipsaws eroded naive forecasting models on frontier exchanges motivated my SSRN preprint, Mitigating Transaction-Cost Degradation in Financial AI via Volatility-Gated Inference (SSRN #7405518), as well as my systematic review of AI-augmented digital marketing systems.',
       'Looking ahead, I am preparing to apply for Ph.D. programs in Computer Science, Artificial Intelligence, and Data-Driven Systems in the United States for the Fall 2028 intake. I am eager to collaborate with research labs exploring selective inference, financial AI, scalable ML pipelines, and space/earth data analytics.',
+    ],
+    customSections: [],
+    highlights: [
+      {
+        id: 'hl-nasa-2026',
+        eyebrow: 'Global Milestone · NASA Space Apps Challenge 2026',
+        heading: 'Team ASTEROID AVENGERS — Global Nominee',
+        description:
+          'Leading our five-member North Bengal International University team to Global Nominee recognition at NASA Space Apps Challenge 2026 was a defining collaborative milestone. Every component of our space and Earth data solution reflects the combined effort of the full team:',
+        imageUrl: '',
+        items: [
+          'Mukitu Islam Nishat — Team Leader',
+          'Md Hazrat Ali',
+          'Md Forid Sheikh',
+          'Md. Tamim Iqbal',
+          'Nafisha Tabassum Supti',
+        ],
+        ctaLabel: 'Explore Projects Archive',
+        ctaUrl: '/projects',
+      },
     ],
     teamEyebrow: 'Global Milestone · NASA Space Apps Challenge 2026',
     teamHeading: 'Team ASTEROID AVENGERS — Global Nominee',
@@ -245,26 +285,33 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsBundle = {
       'Md. Tamim Iqbal',
       'Nafisha Tabassum Supti',
     ],
+    platformsHeading: 'MukiSoft Technology Platforms',
+    platformsSubtitle:
+      'Production systems translating research insights into practical tools.',
     platforms: [
       {
+        id: 'plat-mukisoft',
         name: 'MukiSoft HQ',
         domain: 'mukisoft.tech',
         summary: 'Independent software & applied AI research lab in Bangladesh.',
         url: 'https://mukisoft.tech',
       },
       {
+        id: 'plat-stock-ai',
         name: 'MukiSoft Stock AI',
         domain: 'stock.mukisoft.tech',
         summary: 'ML & technical analytics architecture for DSE & CSE markets.',
         url: 'https://stock.mukisoft.tech',
       },
       {
+        id: 'plat-muki-ai',
         name: 'MUKI AI',
         domain: 'ai.mukisoft.tech',
         summary: 'Lightweight, schema-constrained AI productivity utilities.',
         url: 'https://ai.mukisoft.tech',
       },
       {
+        id: 'plat-skillproof',
         name: 'SkillProof',
         domain: 'skillproof.top',
         summary: 'Verified career passports anchored to concrete project artifacts.',

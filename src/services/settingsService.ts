@@ -19,10 +19,71 @@ function mergeSection<K extends SettingSectionKey>(
   if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
     return DEFAULT_SITE_SETTINGS[key];
   }
-  return {
+  const merged = {
     ...DEFAULT_SITE_SETTINGS[key],
     ...(incoming as Partial<SiteSettingsBundle[K]>),
   };
+
+  // Seamless one-way compatibility for legacy saved `about` records created before highlights/customSections existed
+  if (key === 'about') {
+    const raw = incoming as Record<string, unknown>;
+    const aboutMerged = merged as SiteSettingsBundle['about'];
+
+    if (
+      raw.highlights === undefined &&
+      (typeof raw.teamHeading === 'string' || typeof raw.teamDescription === 'string')
+    ) {
+      const legacyHeading =
+        typeof raw.teamHeading === 'string'
+          ? raw.teamHeading
+          : DEFAULT_SITE_SETTINGS.about.teamHeading;
+      const legacyDesc =
+        typeof raw.teamDescription === 'string'
+          ? raw.teamDescription
+          : DEFAULT_SITE_SETTINGS.about.teamDescription;
+      const legacyEyebrow =
+        typeof raw.teamEyebrow === 'string'
+          ? raw.teamEyebrow
+          : DEFAULT_SITE_SETTINGS.about.teamEyebrow;
+      const legacyMembers = Array.isArray(raw.teamMembers)
+        ? raw.teamMembers.map((m) => String(m))
+        : DEFAULT_SITE_SETTINGS.about.teamMembers;
+
+      aboutMerged.highlights =
+        legacyHeading.trim() || legacyDesc.trim()
+          ? [
+              {
+                id: 'hl-legacy-team',
+                eyebrow: legacyEyebrow,
+                heading: legacyHeading,
+                description: legacyDesc,
+                imageUrl: '',
+                items: legacyMembers,
+                ctaLabel: 'Explore Projects Archive',
+                ctaUrl: '/projects',
+              },
+            ]
+          : [];
+    }
+
+    if (!Array.isArray(aboutMerged.customSections)) {
+      aboutMerged.customSections = [];
+    }
+    if (!Array.isArray(aboutMerged.profileLinks)) {
+      aboutMerged.profileLinks = DEFAULT_SITE_SETTINGS.about.profileLinks;
+    }
+    if (!Array.isArray(aboutMerged.highlights)) {
+      aboutMerged.highlights = DEFAULT_SITE_SETTINGS.about.highlights;
+    }
+    if (!Array.isArray(aboutMerged.platforms)) {
+      aboutMerged.platforms = DEFAULT_SITE_SETTINGS.about.platforms;
+    }
+    if (!Array.isArray(aboutMerged.narrativeParagraphs)) {
+      aboutMerged.narrativeParagraphs = DEFAULT_SITE_SETTINGS.about.narrativeParagraphs;
+    }
+  }
+
+  return merged;
 }
 
 export interface FetchSettingsResult {

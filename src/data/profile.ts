@@ -12,11 +12,11 @@ export const AUTHOR_PROFILE: AuthorProfile = {
   headline:
     'CSE Undergrad at NBIU • Founder of MukiSoft Technology • NASA Space Apps 2026 Global Nominee • Prospective CS Ph.D. Applicant',
   bioShort:
-    'B.Sc. in Computer Science & Engineering candidate at North Bengal International University (27th Batch, expected January 28, 2028) and Founder of MukiSoft Technology, researching applied machine learning, volatility-gated financial inference, and scalable AI systems.',
+    'B.Sc. in Computer Science & Engineering candidate at North Bengal International University (27th Batch, expected December 31, 2027) and Founder of MukiSoft Technology, researching applied machine learning, volatility-gated financial inference, and scalable AI systems.',
   university: 'North Bengal International University (NBIU), Bangladesh',
   degree: 'B.Sc. in Computer Science & Engineering (CSE)',
   batch: '27th Batch',
-  expectedGraduation: 'January 28, 2028',
+  expectedGraduation: 'December 31, 2027',
   phdGoal:
     'Prospective Ph.D. applicant in Computer Science / Artificial Intelligence / Data-Driven Systems in the United States (Fall 2028 intake).',
   company: 'MukiSoft Technology',

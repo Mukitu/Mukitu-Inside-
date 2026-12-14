@@ -269,9 +269,13 @@ function MarkdownFigureImage({ src, alt }: { src: string; alt: string }) {
 
 interface MarkdownContentProps {
   content: string;
+  disableDropcap?: boolean;
 }
 
-export function MarkdownContent({ content }: MarkdownContentProps) {
+export function MarkdownContent({
+  content,
+  disableDropcap = false,
+}: MarkdownContentProps) {
   const [copiedCodeIdx, setCopiedCodeIdx] = useState<number | null>(null);
   const blocks = parseMarkdown(content);
   let renderedFirstParagraph = false;
@@ -326,7 +330,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
             );
 
           case 'paragraph': {
-            const useDropCap = !renderedFirstParagraph;
+            const useDropCap = !disableDropcap && !renderedFirstParagraph;
             renderedFirstParagraph = true;
             return (
               <p
