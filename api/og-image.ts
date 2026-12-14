@@ -273,7 +273,7 @@ async function fetchVerifiedRemoteImage(
     if (!allowed) return null;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
+    const timer = setTimeout(() => controller.abort(), 4000);
 
     try {
       const response = await fetch(currentUrl, {
@@ -474,7 +474,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     .status(200)
     .setHeader('Content-Type', 'image/jpeg')
     .setHeader('Content-Length', finalJpeg.byteLength)
-    .setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, immutable')
+    .setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400')
     .setHeader('X-Content-Type-Options', 'nosniff');
 
   if (req.method === 'HEAD') {

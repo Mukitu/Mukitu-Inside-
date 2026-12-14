@@ -10,7 +10,6 @@ import {
   Download,
   ExternalLink,
   FileDown,
-  Link2,
   List,
 } from 'lucide-react';
 import type { AppRoute, AuthorProfile, Post } from '../types/content';
@@ -21,6 +20,7 @@ import {
   MarkdownContent,
   extractHeadingsFromMarkdown,
 } from './MarkdownContent';
+import { SocialShareBar } from './SocialShareBar';
 
 interface ArticleDetailViewProps {
   post: Post;
@@ -64,7 +64,6 @@ export function ArticleDetailView({
   const [readProgress, setReadProgress] = useState(0);
   const [activeSectionId, setActiveSectionId] = useState<string>('');
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [bibtexCopied, setBibtexCopied] = useState(false);
 
   useEffect(() => {
@@ -180,14 +179,6 @@ export function ArticleDetailView({
     }
   };
 
-  const handleCopyLink = async () => {
-    const shareUrl = `${window.location.origin}/post/${encodeURIComponent(post.slug)}`;
-    if (await copyText(shareUrl)) {
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 2200);
-    }
-  };
-
   const handleCopyBibtex = async () => {
     if (!post.bibtex) return;
     if (await copyText(post.bibtex)) {
@@ -242,26 +233,6 @@ export function ArticleDetailView({
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Back to Front Page</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3 py-1.5 text-xs font-medium text-[#374151] dark:text-[#D1D5DB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
-              >
-                {linkCopied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
-                    <span className="text-[#0D9488] dark:text-[#2DD4BF]">
-                      Link Copied!
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Link2 className="h-3.5 w-3.5" />
-                    <span>Share Link</span>
-                  </>
-                )}
               </button>
             </div>
 
@@ -397,6 +368,9 @@ export function ArticleDetailView({
                   </a>
                 )}
               </div>
+
+              {/* Direct Social Share Bar (Copy Link + WhatsApp, Facebook, Messenger, X, LinkedIn) */}
+              <SocialShareBar title={post.title} slug={post.slug} variant="header" />
             </header>
 
             {/* Mobile & Tablet Collapsible "On This Page" TOC Accordion Drawer (< 1024px) */}
@@ -549,10 +523,18 @@ export function ArticleDetailView({
               </section>
             )}
 
+            {/* End-of-Article Social Share Bar */}
+            <SocialShareBar
+              title={post.title}
+              slug={post.slug}
+              label="Share this entry"
+              variant="footer"
+            />
+
             {/* Author Bio Card */}
             <section
               aria-label="About the Author"
-              className="no-print mt-12 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-6"
+              className="no-print mt-10 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-6"
             >
               <div className="flex flex-col sm:flex-row items-start gap-5">
                 <div
@@ -563,10 +545,15 @@ export function ArticleDetailView({
                 </div>
                 <div className="min-w-0 flex-1">
                   <h2 className="font-serif text-lg font-semibold text-[#111827] dark:text-[#F9FAFB]">
-                    {profile.name}{' '}
-                    <span className="font-normal text-sm text-[#6B7280] dark:text-[#9CA3AF]">
-                      ({profile.bengaliName})
-                    </span>
+                    {profile.name}
+                    {profile.bengaliName?.trim() && (
+                      <>
+                        {' '}
+                        <span className="font-normal text-sm text-[#6B7280] dark:text-[#9CA3AF]">
+                          ({profile.bengaliName.trim()})
+                        </span>
+                      </>
+                    )}
                   </h2>
                   <p className="text-xs text-[#0D9488] dark:text-[#2DD4BF]">
                     B.Sc. CSE Candidate, NBIU &rsquo;28 · Founder, MukiSoft Technology · NASA Space

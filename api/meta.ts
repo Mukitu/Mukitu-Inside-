@@ -111,10 +111,17 @@ function extractSlug(req: VercelRequest): string | null {
   return decoded;
 }
 
+const SOCIAL_PREVIEW_BOT_PATTERN =
+  /whatsapp|facebookexternalhit|facebot|facebookcatalog|meta-external|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|pinterest|embedly|skypeuripreview|viber|kakaotalk|applebot/i;
+
 function isBotMode(req: VercelRequest): boolean {
   const modeParam = req.query?.mode;
   const mode = Array.isArray(modeParam) ? modeParam[0] : modeParam;
-  return mode === 'bot';
+  if (mode === 'bot') return true;
+
+  const uaHeader = req.headers?.['user-agent'];
+  const ua = Array.isArray(uaHeader) ? uaHeader[0] : uaHeader;
+  return typeof ua === 'string' && SOCIAL_PREVIEW_BOT_PATTERN.test(ua);
 }
 
 async function fetchPublishedPostBySlug(slug: string): Promise<PostMetaRow | null> {
@@ -261,9 +268,16 @@ function resolvePostMeta(post: PostMetaRow | null, slug: string | null): Resolve
 
   // Always serve post thumbnails via /api/og-image?slug={slug}, which delivers
   // a fast, WhatsApp-safe 1200x630 baseline JPEG (<250 KB) or brand JPEG fallback.
-  const imageUrl = safeSlug
-    ? `${CANONICAL_ORIGIN}/api/og-image?slug=${encodedSlug}`
-    : DEFAULT_OG_IMAGE;
+  // Append a deterministic revision timestamp from updated_at so WhatsApp, Facebook,
+  // and LinkedIn refresh thumbnails automatically whenever a post's cover image changes.
+  let imageUrl = DEFAULT_OG_IMAGE;
+  if (post && safeSlug) {
+    const parsedUpdated = Date.parse(post.updated_at);
+    const versionSuffix = Number.isFinite(parsedUpdated)
+      ? `&v=${Math.floor(parsedUpdated / 1000)}`
+      : '';
+    imageUrl = `${CANONICAL_ORIGIN}/api/og-image?slug=${encodedSlug}${versionSuffix}`;
+  }
   const imageMimeType: 'image/jpeg' | 'image/png' = 'image/jpeg';
 
   const ogType: 'article' | 'website' = post ? 'article' : 'website';
@@ -493,6 +507,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       'Cache-Control',
       'public, max-age=60, s-maxage=300, stale-while-revalidate=86400'
     )
+    .setHeader('Vary', 'User-Agent')
     .setHeader('X-Content-Type-Options', 'nosniff');
 
   if (req.method === 'HEAD') {

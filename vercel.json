@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/og-image.ts": {
+      "includeFiles": "public/og-default.jpg"
+    }
+  },
   "rewrites": [
     {
       "source": "/sitemap.xml",
@@ -10,7 +15,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*([Ww]hats[Aa]pp|[Ff]acebookexternalhit|[Ff]acebot|[Mm]eta-[Ee]xternal|[Tt]witterbot|[Ll]inked[Ii]n[Bb]ot|[Ss]lackbot|[Dd]iscordbot|[Tt]elegram[Bb]ot|[Pp]interest|[Ee]mbedly|[Ss]kype[Uu]ri[Pp]review|[Vv]iber|[Kk]akao[Tt]alk).*"
+          "value": ".*([Ww]hats[Aa]pp|[Ff]acebookexternalhit|[Ff]acebot|[Ff]acebookcatalog|[Mm]eta-[Ee]xternal|[Tt]witterbot|[Ll]inked[Ii]n[Bb]ot|[Ss]lackbot|[Dd]iscordbot|[Tt]elegram[Bb]ot|[Pp]interest|[Ee]mbedly|[Ss]kype[Uu]ri[Pp]review|[Vv]iber|[Kk]akao[Tt]alk|[Aa]pplebot).*"
         }
       ],
       "destination": "/api/meta?slug=:slug&mode=bot"
