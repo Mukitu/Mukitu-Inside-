@@ -16,6 +16,7 @@ import type {
   PostCategory,
 } from '../types/content';
 import { sanitizeHref } from '../utils/url';
+import { BrandWordmark } from './BrandWordmark';
 
 interface HeaderProps {
   route: AppRoute;
@@ -106,17 +107,17 @@ export function Header({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6]/95 dark:bg-[#0D1014]/95 backdrop-blur-md transition-colors duration-200">
-        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1240px] px-3 sm:px-6 lg:px-8">
           {/* Masthead Top Row */}
-          <div className="flex h-14 sm:h-16 items-center justify-between gap-3">
-            {/* Left: Mobile & Tablet Drawer Trigger (< 1024px) + Serif Wordmark */}
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex h-14 sm:h-[68px] items-center justify-between gap-2 sm:gap-3 min-w-0">
+            {/* Left: Mobile & Tablet Drawer Trigger (< 1024px) + Editorial Masthead Wordmark */}
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
                 aria-expanded={mobileMenuOpen}
-                className="inline-flex lg:hidden h-11 w-11 -ml-1.5 items-center justify-center rounded-md text-[#111827] dark:text-[#F3F4F6] hover:bg-[#111827]/5 dark:hover:bg-white/10 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
+                className="inline-flex lg:hidden h-9 w-9 sm:h-11 sm:w-11 -ml-1 items-center justify-center rounded-md text-[#111827] dark:text-[#F3F4F6] hover:bg-[#111827]/5 dark:hover:bg-white/10 transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -124,14 +125,19 @@ export function Header({
               <button
                 type="button"
                 onClick={() => handleNavClick({ view: 'home' })}
-                className="text-left font-serif text-lg sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-[#F9FAFB] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0D9488]"
+                aria-label={`${globalSettings.siteTitle || 'Mukitu Inside'} — Home`}
+                className="group whitespace-nowrap shrink-0 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0D9488]"
               >
-                {globalSettings.siteTitle || 'Mukitu Inside'}
+                <BrandWordmark
+                  siteTitle={globalSettings.siteTitle}
+                  size="navbar"
+                  showSubtitle
+                />
               </button>
             </div>
 
             {/* Right: Instant Search, Theme Toggle, Optional Admin Indicator, Header CTA */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               {isAdminLoggedIn && (
                 <button
                   type="button"
@@ -151,7 +157,7 @@ export function Header({
                 type="button"
                 onClick={onOpenSearch}
                 aria-label="Search publications and articles"
-                className="inline-flex h-10 min-w-[40px] items-center justify-center gap-2 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-2.5 sm:px-3 text-xs font-medium text-[#4B5563] dark:text-[#9CA3AF] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] hover:text-[#111827] dark:hover:text-[#F3F4F6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
+                className="inline-flex h-9 w-9 sm:h-10 sm:w-auto sm:min-w-[40px] items-center justify-center gap-2 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-0 sm:px-3 text-xs font-medium text-[#4B5563] dark:text-[#9CA3AF] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] hover:text-[#111827] dark:hover:text-[#F3F4F6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
               >
                 <Search className="h-4 w-4 text-[#0D9488] dark:text-[#2DD4BF]" />
                 <span className="hidden sm:inline">Search</span>
@@ -165,7 +171,7 @@ export function Header({
                 onClick={onToggleTheme}
                 aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] text-[#374151] dark:text-[#D1D5DB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
+                className="inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] text-[#374151] dark:text-[#D1D5DB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
               >
                 {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
@@ -174,7 +180,7 @@ export function Header({
                 href={safeCtaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#111827] dark:bg-[#0D9488] px-3.5 sm:px-4 text-xs font-medium text-[#FFFFFF] hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
+                className="inline-flex h-9 sm:h-10 items-center gap-1 sm:gap-1.5 rounded-full bg-[#111827] dark:bg-[#0D9488] px-2.5 sm:px-4 text-[11px] sm:text-xs font-medium text-[#FFFFFF] hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
               >
                 <span>{globalSettings.headerCtaLabel || 'MukiSoft'}</span>
                 {globalSettings.headerCtaSubLabel && (
@@ -182,7 +188,7 @@ export function Header({
                     · {globalSettings.headerCtaSubLabel}
                   </span>
                 )}
-                <ArrowUpRight className="h-3.5 w-3.5" />
+                <ArrowUpRight className="hidden min-[380px]:inline h-3.5 w-3.5" />
               </a>
             </div>
           </div>
@@ -251,10 +257,12 @@ export function Header({
           }`}
         >
           {/* Drawer Header */}
-          <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#E5E7EB] dark:border-[#262D38] px-5">
-            <span className="font-serif text-lg font-bold text-[#111827] dark:text-[#F9FAFB]">
-              {globalSettings.siteTitle || 'Mukitu Inside'}
-            </span>
+          <div className="flex min-h-[64px] shrink-0 items-center justify-between border-b border-[#E5E7EB] dark:border-[#262D38] px-5 py-3">
+            <BrandWordmark
+              siteTitle={globalSettings.siteTitle}
+              size="drawer"
+              showSubtitle
+            />
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}

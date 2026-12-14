@@ -12,7 +12,12 @@ import {
   FileDown,
   List,
 } from 'lucide-react';
-import type { AppRoute, AuthorProfile, Post } from '../types/content';
+import type {
+  AboutSettings,
+  AppRoute,
+  Post,
+  SeoPersonSettings,
+} from '../types/content';
 import { formatPostDate } from '../services/postsService';
 import { sanitizeHref, sanitizeImageUrl } from '../utils/url';
 import { EditorialMedia } from './EditorialMedia';
@@ -26,7 +31,8 @@ interface ArticleDetailViewProps {
   post: Post;
   allPosts: Post[];
   relatedPosts: Post[];
-  profile: AuthorProfile;
+  aboutSettings: AboutSettings;
+  seoPerson: SeoPersonSettings;
   onNavigate: (route: AppRoute) => void;
 }
 
@@ -58,13 +64,31 @@ export function ArticleDetailView({
   post,
   allPosts,
   relatedPosts,
-  profile,
+  aboutSettings,
+  seoPerson,
   onNavigate,
 }: ArticleDetailViewProps) {
   const [readProgress, setReadProgress] = useState(0);
   const [activeSectionId, setActiveSectionId] = useState<string>('');
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [bibtexCopied, setBibtexCopied] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  const safeAvatar = sanitizeImageUrl(aboutSettings.avatarUrl);
+  const showAvatarPhoto = Boolean(safeAvatar && !avatarFailed);
+  const authorMonogram = aboutSettings.monogram?.trim() || 'MN';
+  const authorName =
+    seoPerson.fullName?.trim() ||
+    aboutSettings.heading?.replace(/^About\s+/i, '').trim() ||
+    'Mukitu Islam Nishat';
+  const authorOrganization =
+    aboutSettings.organizationName?.trim() ||
+    seoPerson.organizationAffiliation?.trim() ||
+    '';
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [safeAvatar]);
 
   useEffect(() => {
     setMobileTocOpen(false);
@@ -294,7 +318,7 @@ export function ArticleDetailView({
               <div className="mt-5 text-xs text-[#4B5563] dark:text-[#9CA3AF]">
                 By{' '}
                 <span className="font-semibold text-[#111827] dark:text-[#F3F4F6]">
-                  {profile.name}
+                  {authorName}
                 </span>
               </div>
 
@@ -531,62 +555,45 @@ export function ArticleDetailView({
               variant="footer"
             />
 
-            {/* Author Bio Card */}
-            <section
-              aria-label="About the Author"
-              className="no-print mt-10 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-6"
-            >
-              <div className="flex flex-col sm:flex-row items-start gap-5">
-                <div
-                  aria-hidden="true"
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-sm bg-[#111827] dark:bg-[#1E293B] font-serif text-xl font-semibold text-[#FAF9F6]"
-                >
-                  MN
+            {/* Minimal Author Bio Card (Live from About Settings) */}
+            <section aria-label="About the Author" className="no-print mt-10">
+              <button
+                type="button"
+                onClick={() => onNavigate({ view: 'about' })}
+                className="group flex w-full items-center gap-4 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-5 py-4 text-left hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors"
+              >
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#111827] dark:bg-[#1E293B]">
+                  {showAvatarPhoto && safeAvatar ? (
+                    <img
+                      src={safeAvatar}
+                      alt={authorName}
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => setAvatarFailed(true)}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="flex h-full w-full items-center justify-center font-serif text-lg font-semibold tracking-tight text-[#FAF9F6]"
+                    >
+                      {authorMonogram}
+                    </div>
+                  )}
                 </div>
+
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-serif text-lg font-semibold text-[#111827] dark:text-[#F9FAFB]">
-                    {profile.name}
-                    {profile.bengaliName?.trim() && (
-                      <>
-                        {' '}
-                        <span className="font-normal text-sm text-[#6B7280] dark:text-[#9CA3AF]">
-                          ({profile.bengaliName.trim()})
-                        </span>
-                      </>
-                    )}
+                  <h2 className="font-serif text-lg font-semibold leading-snug text-[#111827] dark:text-[#F9FAFB] group-hover:text-[#0D9488] dark:group-hover:text-[#2DD4BF] transition-colors break-words">
+                    {authorName}
                   </h2>
-                  <p className="text-xs text-[#0D9488] dark:text-[#2DD4BF]">
-                    B.Sc. CSE Candidate, NBIU &rsquo;28 · Founder, MukiSoft Technology · NASA Space
-                    Apps 2026 Global Nominee
-                  </p>
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
-                    {profile.bioShort}
-                  </p>
-                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium">
-                    <button
-                      type="button"
-                      onClick={() => onNavigate({ view: 'about' })}
-                      className="text-[#111827] dark:text-[#F3F4F6] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] hover:underline underline-offset-4"
-                    >
-                      Author Biography
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate({ view: 'cv' })}
-                      className="text-[#111827] dark:text-[#F3F4F6] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] hover:underline underline-offset-4"
-                    >
-                      Academic CV
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate({ view: 'contact' })}
-                      className="text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-4"
-                    >
-                      Contact &amp; Inquiries
-                    </button>
-                  </div>
+                  {authorOrganization && (
+                    <p className="mt-0.5 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] break-words">
+                      {authorOrganization}
+                    </p>
+                  )}
                 </div>
-              </div>
+              </button>
             </section>
 
             {/* Previous / Next Article Navigation */}

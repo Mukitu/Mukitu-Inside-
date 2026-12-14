@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { DEFAULT_SITE_SETTINGS, OWNER_ADMIN_EMAIL } from './data/defaultSettings';
-import { AUTHOR_PROFILE } from './data/profile';
 import { isSupabaseConfigured } from './lib/supabase';
 import { authService, isOwnerAdmin } from './services/authService';
 import { postsService, type PostsRealtimeEvent } from './services/postsService';
@@ -386,7 +385,8 @@ export default function App() {
               post={activePost}
               allPosts={posts}
               relatedPosts={relatedPosts}
-              profile={AUTHOR_PROFILE}
+              aboutSettings={siteSettings.about}
+              seoPerson={siteSettings.seo_person}
               onNavigate={navigate}
             />
           ) : (

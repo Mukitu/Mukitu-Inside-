@@ -7,6 +7,7 @@ import type {
   SeoPersonSettings,
 } from '../types/content';
 import { isSafeHttpUrl } from '../utils/url';
+import { BrandWordmark } from './BrandWordmark';
 
 interface FooterProps {
   globalSettings: GlobalSettings;
@@ -36,11 +37,16 @@ export function Footer({
             <button
               type="button"
               onClick={() => onNavigate({ view: 'home' })}
-              className="font-serif text-2xl font-bold tracking-tight text-[#111827] dark:text-[#F9FAFB] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors"
+              aria-label={`${globalSettings.siteTitle || 'Mukitu Inside'} — Home`}
+              className="group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0D9488]"
             >
-              {globalSettings.siteTitle || 'Mukitu Inside'}
+              <BrandWordmark
+                siteTitle={globalSettings.siteTitle}
+                size="footer"
+                showSubtitle
+              />
             </button>
-            <p className="mt-3 text-sm leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] max-w-md">
+            <p className="mt-4 text-sm leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] max-w-md">
               {globalSettings.footerBio}
             </p>
             <p className="mt-3 text-xs text-[#6B7280] dark:text-[#9CA3AF]">
