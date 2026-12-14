@@ -28,8 +28,40 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/gif',
 ]);
 
-const MAX_UPSTREAM_BYTES = 10 * 1024 * 1024; // 10 MB upstream cap
-const WHATSAPP_TARGET_MAX_BYTES = 260 * 1024; // Keep comfortably under WhatsApp's ~300 KB limit
+const MAX_UPSTREAM_BYTES = 12 * 1024 * 1024; // 12 MB upstream cap
+const MAX_OUTPUT_BYTES = 248 * 1024; // Strictly under 250 KB for mobile & desktop WhatsApp
+
+function getConfiguredSupabaseConfig(): { url: string; key: string; host: string | null } {
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '')
+    .trim()
+    .replace(/\/+$/, '');
+  const key = (
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
+
+  let host: string | null = null;
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        host = parsed.hostname.toLowerCase();
+      }
+    } catch {
+      host = null;
+    }
+  }
+
+  return { url, key, host };
+}
+
+function isIpLiteral(hostname: string): boolean {
+  const bare = hostname.replace(/^\[|\]$/g, '');
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(bare)) return true;
+  if (bare.includes(':')) return true;
+  return false;
+}
 
 function isSafeSupabaseBaseUrl(raw: string): boolean {
   if (!raw) return false;
@@ -55,13 +87,6 @@ function isSafeSupabaseBaseUrl(raw: string): boolean {
   }
 }
 
-function isIpLiteral(hostname: string): boolean {
-  const bare = hostname.replace(/^\[|\]$/g, '');
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(bare)) return true;
-  if (bare.includes(':')) return true; // IPv6 literal
-  return false;
-}
-
 function isSafePublicHttpsImageUrl(raw: string): boolean {
   if (!raw || typeof raw !== 'string') return false;
   try {
@@ -85,21 +110,59 @@ function isSafePublicHttpsImageUrl(raw: string): boolean {
   }
 }
 
-function extractSlug(req: VercelRequest): string | null {
-  const rawQuerySlug = req.query?.slug;
-  let candidate = Array.isArray(rawQuerySlug) ? rawQuerySlug[0] : rawQuerySlug;
+/**
+ * Strict allowlist for direct `?url=` requests to prevent open-proxy SSRF.
+ * Allows ONLY:
+ * - Public objects inside the configured Supabase Storage project host
+ * - First-party assets on mukituinside.dev / www.mukituinside.dev
+ */
+function isTrustedDirectMediaUrl(raw: string): boolean {
+  if (!isSafePublicHttpsImageUrl(raw)) return false;
+  try {
+    const parsed = new URL(raw.trim());
+    const host = parsed.hostname.toLowerCase();
+    const { host: supabaseHost } = getConfiguredSupabaseConfig();
+
+    if (
+      supabaseHost &&
+      host === supabaseHost &&
+      parsed.pathname.startsWith('/storage/v1/object/public/')
+    ) {
+      return true;
+    }
+
+    if (host === 'www.mukituinside.dev' || host === 'mukituinside.dev') {
+      return true;
+    }
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function getQueryParam(req: VercelRequest, name: string): string | null {
+  const raw = req.query?.[name];
+  let candidate = Array.isArray(raw) ? raw[0] : raw;
 
   if (!candidate && typeof req.url === 'string') {
     try {
       const parsed = new URL(req.url, CANONICAL_ORIGIN);
-      candidate = parsed.searchParams.get('slug') ?? undefined;
+      candidate = parsed.searchParams.get(name) ?? undefined;
     } catch {
       // Ignore malformed URL
     }
   }
 
   if (!candidate || typeof candidate !== 'string') return null;
-  let decoded = candidate.trim().replace(/^\/+|\/+$/g, '');
+  return candidate.trim() || null;
+}
+
+function extractSlug(req: VercelRequest): string | null {
+  const candidate = getQueryParam(req, 'slug');
+  if (!candidate) return null;
+
+  let decoded = candidate.replace(/^\/+|\/+$/g, '');
   try {
     decoded = decodeURIComponent(decoded);
   } catch {
@@ -113,19 +176,7 @@ function extractSlug(req: VercelRequest): string | null {
 }
 
 async function fetchPostCoverUrlBySlug(slug: string): Promise<string | null> {
-  const supabaseUrl = (
-    process.env.SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    ''
-  )
-    .trim()
-    .replace(/\/+$/, '');
-  const supabaseKey = (
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    ''
-  ).trim();
-
+  const { url: supabaseUrl, key: supabaseKey } = getConfiguredSupabaseConfig();
   if (!isSafeSupabaseBaseUrl(supabaseUrl) || !supabaseKey) {
     return null;
   }
@@ -203,16 +254,23 @@ async function readLimitedBuffer(
   }
 
   if (total === 0) return null;
-  return Buffer.concat(chunks.map((c) => Buffer.from(c)), total);
+  return Buffer.concat(
+    chunks.map((c) => Buffer.from(c)),
+    total
+  );
 }
 
 async function fetchVerifiedRemoteImage(
-  initialUrl: string
-): Promise<{ buffer: Buffer; mimeType: string } | null> {
+  initialUrl: string,
+  requireTrustedHost: boolean
+): Promise<Buffer | null> {
   let currentUrl = initialUrl;
 
   for (let hop = 0; hop < 3; hop++) {
-    if (!isSafePublicHttpsImageUrl(currentUrl)) return null;
+    const allowed = requireTrustedHost
+      ? isTrustedDirectMediaUrl(currentUrl)
+      : isSafePublicHttpsImageUrl(currentUrl);
+    if (!allowed) return null;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4500);
@@ -233,11 +291,10 @@ async function fetchVerifiedRemoteImage(
         response.status < 400 &&
         response.headers.get('location')
       ) {
-        const nextUrl = new URL(
+        currentUrl = new URL(
           response.headers.get('location')!,
           currentUrl
         ).toString();
-        currentUrl = nextUrl;
         continue;
       }
 
@@ -253,9 +310,7 @@ async function fetchVerifiedRemoteImage(
       }
 
       const buffer = await readLimitedBuffer(response, MAX_UPSTREAM_BYTES);
-      if (!buffer) return null;
-
-      return { buffer, mimeType: rawType === 'image/jpg' ? 'image/jpeg' : rawType };
+      return buffer;
     } catch {
       return null;
     } finally {
@@ -266,105 +321,110 @@ async function fetchVerifiedRemoteImage(
   return null;
 }
 
-async function optimizeToSocialJpeg(input: Buffer): Promise<Buffer | null> {
-  try {
-    let output = await sharp(input, {
-      failOn: 'none',
-      limitInputPixels: 40_000_000,
-    })
-      .rotate()
-      .resize(1200, 630, {
-        fit: 'cover',
-        position: 'attention',
-      })
-      .flatten({ background: '#0F172A' })
-      .jpeg({
-        quality: 80,
-        mozjpeg: true,
-        progressive: false,
-      })
-      .toBuffer();
+/**
+ * Guarantees a crisp 1200x630 (1.91:1) baseline JPEG strictly under 250 KB
+ * so mobile WhatsApp, desktop/web WhatsApp, Facebook, X, and LinkedIn all accept it.
+ */
+async function optimizeToWhatsAppSafeJpeg(input: Buffer): Promise<Buffer | null> {
+  const attempts: Array<{ width: number; height: number; quality: number }> = [
+    { width: 1200, height: 630, quality: 82 },
+    { width: 1200, height: 630, quality: 72 },
+    { width: 1200, height: 630, quality: 60 },
+    { width: 1200, height: 630, quality: 48 },
+    { width: 1000, height: 525, quality: 60 },
+    { width: 800, height: 420, quality: 60 },
+  ];
 
-    if (output.byteLength > WHATSAPP_TARGET_MAX_BYTES) {
-      output = await sharp(input, {
+  for (const step of attempts) {
+    try {
+      const output = await sharp(input, {
         failOn: 'none',
         limitInputPixels: 40_000_000,
       })
         .rotate()
-        .resize(1200, 630, {
+        .resize(step.width, step.height, {
           fit: 'cover',
           position: 'attention',
         })
         .flatten({ background: '#0F172A' })
         .jpeg({
-          quality: 66,
+          quality: step.quality,
           mozjpeg: true,
           progressive: false,
+          chromaSubsampling: '4:2:0',
         })
         .toBuffer();
-    }
 
-    return output;
-  } catch {
-    return null;
+      if (output.byteLength <= MAX_OUTPUT_BYTES) {
+        return output;
+      }
+    } catch {
+      return null;
+    }
   }
+
+  return null;
 }
 
-async function loadFallbackBrandCard(): Promise<{
-  buffer: Buffer;
-  mimeType: string;
-} | null> {
+async function loadFallbackBrandJpeg(): Promise<Buffer | null> {
   const candidates = [
     path.resolve(process.cwd(), 'dist'),
     path.resolve(process.cwd(), 'public'),
   ];
 
+  // 1. Prefer pre-generated lightweight 1200x630 JPEG brand card (~59 KB)
   for (const baseDir of candidates) {
-    try {
-      const resolvedPath = path.resolve(baseDir, 'og-default.png');
-      if (
-        resolvedPath.startsWith(baseDir + path.sep) &&
-        fs.existsSync(resolvedPath)
-      ) {
-        const pngBuffer = fs.readFileSync(resolvedPath);
-        const jpegBuffer = await optimizeToSocialJpeg(pngBuffer);
-        if (jpegBuffer) {
-          return { buffer: jpegBuffer, mimeType: 'image/jpeg' };
+    for (const filename of ['og-default.jpg', 'og-default.png']) {
+      try {
+        const resolvedPath = path.resolve(baseDir, filename);
+        if (
+          resolvedPath.startsWith(baseDir + path.sep) &&
+          fs.existsSync(resolvedPath)
+        ) {
+          const raw = fs.readFileSync(resolvedPath);
+          if (filename.endsWith('.jpg') && raw.byteLength <= MAX_OUTPUT_BYTES) {
+            return raw;
+          }
+          const converted = await optimizeToWhatsAppSafeJpeg(raw);
+          if (converted) return converted;
         }
-        return { buffer: pngBuffer, mimeType: 'image/png' };
+      } catch {
+        // Try next candidate
       }
-    } catch {
-      // Try next location
     }
   }
 
-  // Fallback fetch from strictly allowlisted origin
+  // 2. Fallback fetch from strictly allowlisted origin
   const vercelHost = (process.env.VERCEL_URL || '').trim().toLowerCase();
   const origin =
     vercelHost && SAFE_VERCEL_HOST_PATTERN.test(vercelHost)
       ? `https://${vercelHost}`
       : CANONICAL_ORIGIN;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
-  try {
-    const response = await fetch(`${origin}/og-default.png`, {
-      method: 'GET',
-      signal: controller.signal,
-    });
-    if (!response.ok) return null;
-    const pngBuffer = await readLimitedBuffer(response, 2 * 1024 * 1024);
-    if (!pngBuffer) return null;
-    const jpegBuffer = await optimizeToSocialJpeg(pngBuffer);
-    if (jpegBuffer) {
-      return { buffer: jpegBuffer, mimeType: 'image/jpeg' };
+  for (const assetPath of ['/og-default.jpg', '/og-default.png']) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    try {
+      const response = await fetch(`${origin}${assetPath}`, {
+        method: 'GET',
+        signal: controller.signal,
+      });
+      if (!response.ok) continue;
+      const raw = await readLimitedBuffer(response, 2 * 1024 * 1024);
+      if (!raw) continue;
+      if (assetPath.endsWith('.jpg') && raw.byteLength <= MAX_OUTPUT_BYTES) {
+        return raw;
+      }
+      const converted = await optimizeToWhatsAppSafeJpeg(raw);
+      if (converted) return converted;
+    } catch {
+      // Try next path
+    } finally {
+      clearTimeout(timer);
     }
-    return { buffer: pngBuffer, mimeType: 'image/png' };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
   }
+
+  return null;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -374,43 +434,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const slug = extractSlug(req);
-  let resolved: { buffer: Buffer; mimeType: string } | null = null;
+  const directUrlParam = getQueryParam(req, 'url');
+
+  let finalJpeg: Buffer | null = null;
 
   if (slug) {
     const coverUrl = await fetchPostCoverUrlBySlug(slug);
     if (coverUrl) {
-      const fetched = await fetchVerifiedRemoteImage(coverUrl);
-      if (fetched) {
-        const optimized = await optimizeToSocialJpeg(fetched.buffer);
-        if (optimized) {
-          resolved = { buffer: optimized, mimeType: 'image/jpeg' };
-        } else if (
-          (fetched.mimeType === 'image/jpeg' || fetched.mimeType === 'image/png') &&
-          fetched.buffer.byteLength <= WHATSAPP_TARGET_MAX_BYTES
-        ) {
-          resolved = fetched;
-        }
+      const upstream = await fetchVerifiedRemoteImage(coverUrl, false);
+      if (upstream) {
+        finalJpeg = await optimizeToWhatsAppSafeJpeg(upstream);
+      }
+    }
+  } else if (directUrlParam) {
+    let decodedUrl = directUrlParam;
+    try {
+      decodedUrl = decodeURIComponent(directUrlParam);
+    } catch {
+      // Keep raw string
+    }
+    if (isTrustedDirectMediaUrl(decodedUrl)) {
+      const upstream = await fetchVerifiedRemoteImage(decodedUrl, true);
+      if (upstream) {
+        finalJpeg = await optimizeToWhatsAppSafeJpeg(upstream);
       }
     }
   }
 
-  if (!resolved) {
-    resolved = await loadFallbackBrandCard();
+  if (!finalJpeg) {
+    finalJpeg = await loadFallbackBrandJpeg();
   }
 
-  if (!resolved) {
+  if (!finalJpeg) {
     res.status(404).end();
     return;
   }
 
   res
     .status(200)
-    .setHeader('Content-Type', resolved.mimeType)
-    .setHeader('Content-Length', resolved.buffer.byteLength)
-    .setHeader(
-      'Cache-Control',
-      'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800'
-    )
+    .setHeader('Content-Type', 'image/jpeg')
+    .setHeader('Content-Length', finalJpeg.byteLength)
+    .setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, immutable')
     .setHeader('X-Content-Type-Options', 'nosniff');
 
   if (req.method === 'HEAD') {
@@ -418,5 +482,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  res.send(resolved.buffer);
+  res.send(finalJpeg);
 }

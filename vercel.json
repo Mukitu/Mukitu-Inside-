@@ -10,7 +10,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i).*(whatsapp|facebookexternalhit|facebot|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|pinterest|embedly|skypeuripreview|viber|kakaotalk).*"
+          "value": ".*([Ww]hats[Aa]pp|[Ff]acebookexternalhit|[Ff]acebot|[Mm]eta-[Ee]xternal|[Tt]witterbot|[Ll]inked[Ii]n[Bb]ot|[Ss]lackbot|[Dd]iscordbot|[Tt]elegram[Bb]ot|[Pp]interest|[Ee]mbedly|[Ss]kype[Uu]ri[Pp]review|[Vv]iber|[Kk]akao[Tt]alk).*"
         }
       ],
       "destination": "/api/meta?slug=:slug&mode=bot"
@@ -35,7 +35,7 @@
       ]
     },
     {
-      "source": "/(og-default.png|favicon.svg|favicon.ico|favicon-32x32.png|favicon-192x192.png|apple-touch-icon.png)",
+      "source": "/(og-default.jpg|og-default.png|favicon.svg|favicon.ico|favicon-32x32.png|favicon-192x192.png|apple-touch-icon.png)",
       "headers": [
         {
           "key": "Cache-Control",

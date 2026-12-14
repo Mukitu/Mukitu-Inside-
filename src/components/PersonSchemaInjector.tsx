@@ -10,7 +10,7 @@ import { isSafeHttpUrl, sanitizeImageUrl } from '../utils/url';
 
 const SCRIPT_ID = 'mukitu-person-jsonld';
 export const CANONICAL_ORIGIN = 'https://www.mukituinside.dev';
-const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-default.png`;
+const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-default.jpg`;
 
 const CATEGORY_PATH_MAP: Record<PostCategory, string> = {
   Research: '/research',
@@ -335,26 +335,16 @@ export function PersonSchemaInjector({
     upsertMetaTag('name', 'twitter:title', pageTitle);
     upsertMetaTag('name', 'twitter:description', pageDescription);
 
-    const isPostWithCover =
-      route.view === 'post' &&
-      Boolean(activePost) &&
-      Boolean(activePost?.cover_image_url && isSafeHttpUrl(activePost.cover_image_url));
-
     let resolvedOgImage = pageImage || DEFAULT_OG_IMAGE;
-    let resolvedImageType = 'image/png';
+    let resolvedImageType = 'image/jpeg';
 
-    if (isPostWithCover && activePost) {
-      const parsedMs = Date.parse(activePost.updated_at || activePost.created_at);
-      const versionToken =
-        Number.isFinite(parsedMs) && parsedMs > 0
-          ? Math.floor(parsedMs / 1000).toString(36)
-          : '1';
+    if (route.view === 'post' && activePost) {
       resolvedOgImage = `${CANONICAL_ORIGIN}/api/og-image?slug=${encodeURIComponent(
         activePost.slug
-      )}&v=${versionToken}`;
+      )}`;
       resolvedImageType = 'image/jpeg';
-    } else if (/\.jpe?g(\?|$)/i.test(resolvedOgImage)) {
-      resolvedImageType = 'image/jpeg';
+    } else if (/\.png(\?|$)/i.test(resolvedOgImage)) {
+      resolvedImageType = 'image/png';
     } else if (/\.webp(\?|$)/i.test(resolvedOgImage)) {
       resolvedImageType = 'image/webp';
     }

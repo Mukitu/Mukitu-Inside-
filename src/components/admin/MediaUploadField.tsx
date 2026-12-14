@@ -35,7 +35,7 @@ export function MediaUploadField({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [previewLoaded, setPreviewLoaded] = useState(false);
 
   const safePreviewImage = kind === 'image' ? sanitizeImageUrl(value) : undefined;
@@ -52,7 +52,7 @@ export function MediaUploadField({
 
     setIsUploading(true);
     setUploadError(null);
-    setUploadSuccess(false);
+    setUploadSuccess(null);
 
     const result = await storageService.uploadFile(file, folder, kind);
     setIsUploading(false);
@@ -63,8 +63,18 @@ export function MediaUploadField({
     }
 
     onChange(result.publicUrl);
-    setUploadSuccess(true);
-    setTimeout(() => setUploadSuccess(false), 2600);
+    const kb =
+      typeof result.uploadedBytes === 'number'
+        ? Math.max(1, Math.round(result.uploadedBytes / 1024))
+        : null;
+    setUploadSuccess(
+      kind === 'image'
+        ? kb
+          ? `Optimized & uploaded (${kb} KB)`
+          : 'Image uploaded'
+        : 'File uploaded'
+    );
+    setTimeout(() => setUploadSuccess(null), 3200);
   };
 
   return (
@@ -76,7 +86,7 @@ export function MediaUploadField({
         {uploadSuccess && (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0D9488] dark:text-[#2DD4BF]">
             <Check className="h-3 w-3" />
-            {kind === 'image' ? 'Image uploaded' : 'File uploaded'}
+            {uploadSuccess}
           </span>
         )}
       </div>

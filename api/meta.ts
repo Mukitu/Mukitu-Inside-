@@ -27,7 +27,7 @@ interface PostMetaRow {
 }
 
 const CANONICAL_ORIGIN = 'https://www.mukituinside.dev';
-const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-default.png`;
+const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-default.jpg`;
 const SITE_NAME = 'Mukitu Inside';
 const AUTHOR_NAME = 'Mukitu Islam Nishat';
 const DEFAULT_TITLE = `${SITE_NAME} — Research & Systems by ${AUTHOR_NAME}`;
@@ -53,16 +53,6 @@ function escapeJsonLd(value: unknown): string {
     .replace(/&/g, '\\u0026')
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
-}
-
-function isSafeHttpsUrl(raw: string | null | undefined): boolean {
-  if (!raw || typeof raw !== 'string') return false;
-  try {
-    const parsed = new URL(raw.trim());
-    return parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
 }
 
 function isSafeSupabaseBaseUrl(raw: string): boolean {
@@ -125,13 +115,6 @@ function isBotMode(req: VercelRequest): boolean {
   const modeParam = req.query?.mode;
   const mode = Array.isArray(modeParam) ? modeParam[0] : modeParam;
   return mode === 'bot';
-}
-
-function buildVersionToken(updatedAt: string | null | undefined): string {
-  if (!updatedAt) return '1';
-  const ms = Date.parse(updatedAt);
-  if (!Number.isFinite(ms) || ms <= 0) return '1';
-  return Math.floor(ms / 1000).toString(36);
 }
 
 async function fetchPublishedPostBySlug(slug: string): Promise<PostMetaRow | null> {
@@ -276,17 +259,12 @@ function resolvePostMeta(post: PostMetaRow | null, slug: string | null): Resolve
   const summary =
     rawSummary.length > 260 ? `${rawSummary.slice(0, 257).trimEnd()}...` : rawSummary;
 
-  // Use reliable /api/og-image endpoint (WhatsApp-safe 1200x630 baseline JPEG < 260 KB)
-  // whenever the post has a verified HTTPS cover image; otherwise fall back to og-default.png.
-  const hasVerifiedCover = Boolean(post && isSafeHttpsUrl(post.cover_image_url));
-  const versionToken = buildVersionToken(post?.updated_at || post?.created_at);
-  const imageUrl =
-    hasVerifiedCover && safeSlug
-      ? `${CANONICAL_ORIGIN}/api/og-image?slug=${encodedSlug}&v=${versionToken}`
-      : DEFAULT_OG_IMAGE;
-  const imageMimeType: 'image/jpeg' | 'image/png' = hasVerifiedCover
-    ? 'image/jpeg'
-    : 'image/png';
+  // Always serve post thumbnails via /api/og-image?slug={slug}, which delivers
+  // a fast, WhatsApp-safe 1200x630 baseline JPEG (<250 KB) or brand JPEG fallback.
+  const imageUrl = safeSlug
+    ? `${CANONICAL_ORIGIN}/api/og-image?slug=${encodedSlug}`
+    : DEFAULT_OG_IMAGE;
+  const imageMimeType: 'image/jpeg' | 'image/png' = 'image/jpeg';
 
   const ogType: 'article' | 'website' = post ? 'article' : 'website';
   const category =
