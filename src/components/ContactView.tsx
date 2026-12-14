@@ -193,11 +193,9 @@ export function ContactView({ contactSettings, seoPerson }: ContactViewProps) {
             {!isSupabaseConfigured && (
               <div className="mt-5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-4 text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
                 <span className="font-semibold text-[#111827] dark:text-[#F9FAFB]">
-                  Configuration Notice:
+                  Direct Contact:
                 </span>{' '}
-                Configure <span className="font-mono break-all">VITE_SUPABASE_URL</span> and{' '}
-                <span className="font-mono break-all">VITE_SUPABASE_ANON_KEY</span> to enable live form
-                submissions, or email{' '}
+                Online form submissions are temporarily offline. Please email{' '}
                 <a
                   href={`mailto:${contactSettings.academicEmail}`}
                   className="font-mono text-[#0D9488] dark:text-[#2DD4BF] underline break-all"

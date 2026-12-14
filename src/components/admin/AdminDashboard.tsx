@@ -81,7 +81,7 @@ export function AdminDashboard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#0D9488] dark:text-[#2DD4BF]">
             <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span className="font-medium">Supervisor CMS · Live Supabase Sync</span>
+            <span className="font-medium">Content Management · Live Sync</span>
             <span className="text-[#9CA3AF]">·</span>
             <span className="font-mono text-[11px] text-[#4B5563] dark:text-[#9CA3AF] break-all">
               {ownerEmail}

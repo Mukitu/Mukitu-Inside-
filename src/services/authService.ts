@@ -1,6 +1,6 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { OWNER_ADMIN_EMAIL } from '../data/defaultSettings';
-import { getSupabaseConfigStatus, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export interface AuthActionResult {
   session: Session | null;
@@ -26,10 +26,9 @@ export const authService = {
 
   async signInWithEmail(email: string, password: string): Promise<AuthActionResult> {
     if (!supabase || !isSupabaseConfigured) {
-      const status = getSupabaseConfigStatus();
       return {
         session: null,
-        error: `Supabase is not configured (${status.missingVars.join(', ')} missing).`,
+        error: 'Authentication service is currently unavailable.',
       };
     }
 
@@ -58,7 +57,7 @@ export const authService = {
         await supabase.auth.signOut();
         return {
           session: null,
-          error: `Access denied. Only the verified site owner (${OWNER_ADMIN_EMAIL}) is authorized to access the Admin CMS.`,
+          error: 'Access denied. This account is not authorized to access the admin console.',
         };
       }
 

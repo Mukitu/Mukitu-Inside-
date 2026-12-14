@@ -1,6 +1,6 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { DEFAULT_SITE_SETTINGS } from '../data/defaultSettings';
-import { getSupabaseConfigStatus, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { SettingSectionKey, SiteSettingsBundle } from '../types/content';
 
 const VALID_KEYS = new Set<SettingSectionKey>([
@@ -90,10 +90,9 @@ export const settingsService = {
     value: SiteSettingsBundle[K]
   ): Promise<{ ok: boolean; error: string | null }> {
     if (!supabase || !isSupabaseConfigured) {
-      const status = getSupabaseConfigStatus();
       return {
         ok: false,
-        error: `Supabase is not configured (${status.missingVars.join(', ')} missing).`,
+        error: 'Settings service is currently unavailable.',
       };
     }
 
@@ -110,7 +109,7 @@ export const settingsService = {
       if (error) {
         return {
           ok: false,
-          error: error.message || 'Failed to save settings in Supabase.',
+          error: error.message || 'Failed to save settings.',
         };
       }
 

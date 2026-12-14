@@ -248,7 +248,7 @@ export function AdminAboutSeoTab({
               kind="image"
               previewShape="avatar"
               placeholder="https://mukituinside.dev/portrait.jpg"
-              helperText="Upload directly to Supabase Storage or paste an HTTPS portrait URL."
+              helperText="Upload an image from your device or paste an HTTPS portrait URL."
             />
           </div>
           <div className="md:col-span-2">

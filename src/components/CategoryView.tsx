@@ -122,7 +122,7 @@ export function CategoryView({
           </h2>
           <p className="mt-2 mx-auto max-w-lg text-sm leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
             {categoryPosts.length === 0
-              ? 'New entries published to this section in Supabase will appear here automatically in real time.'
+              ? 'New entries published to this section will appear here automatically.'
               : 'Try adjusting or clearing your search query.'}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">

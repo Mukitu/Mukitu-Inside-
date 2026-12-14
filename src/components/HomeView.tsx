@@ -21,7 +21,6 @@ import type {
   SeoPersonSettings,
 } from '../types/content';
 import { formatPostDate } from '../services/postsService';
-import { getSupabaseConfigStatus } from '../lib/supabase';
 import { isSafeHttpUrl, sanitizeHref, sanitizeImageUrl } from '../utils/url';
 import { EditorialMedia } from './EditorialMedia';
 
@@ -132,8 +131,7 @@ export function HomeView({
   const [searchTerm, setSearchTerm] = useState('');
   const [activeInterest, setActiveInterest] = useState<string | null>(null);
   const [copiedBibId, setCopiedBibId] = useState<string | null>(null);
-
-  const configStatus = getSupabaseConfigStatus();
+  void isConfigured;
 
   const filteredPosts = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -895,18 +893,6 @@ export function HomeView({
               No published entries yet. New research papers, AI systems, projects, and articles
               will appear here automatically in real time as they are published.
             </p>
-
-            {!isConfigured && (
-              <div className="mt-6 mx-auto max-w-xl rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-4 text-left text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
-                <p className="font-semibold text-[#111827] dark:text-[#F9FAFB]">
-                  Supabase Setup Required
-                </p>
-                <p className="mt-1">{configStatus.setupHint}</p>
-                <p className="mt-2 font-mono text-[11px] text-[#0D9488] dark:text-[#2DD4BF]">
-                  Missing: {configStatus.missingVars.join(', ')}
-                </p>
-              </div>
-            )}
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               {isAdminLoggedIn && (

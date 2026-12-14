@@ -646,7 +646,7 @@ export function AdminPostsTab({ onPostsMutated }: AdminPostsTabProps) {
             folder="covers"
             kind="image"
             placeholder="https://... (leave empty for archival fallback plate)"
-            helperText="Uploads directly to Supabase Storage (media/covers) and fills the public URL automatically."
+            helperText="Upload an image from your device or paste an HTTPS image URL."
           />
 
           {/* Summary / Excerpt */}

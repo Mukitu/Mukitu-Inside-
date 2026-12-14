@@ -1,5 +1,5 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
-import { getSupabaseConfigStatus, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { ContactInquiryInput, ContactInquiryRecord } from '../types/content';
 
 export interface SubmitInquiryResult {
@@ -51,10 +51,9 @@ export const contactService = {
     }
 
     if (!supabase || !isSupabaseConfigured) {
-      const status = getSupabaseConfigStatus();
       return {
         ok: false,
-        error: `Database connection is not configured yet (${status.missingVars.join(', ')} missing). You can email directly below.`,
+        error: 'Online form submissions are temporarily unavailable. Please email directly below.',
       };
     }
 
@@ -89,7 +88,7 @@ export const contactService = {
 
   async fetchInquiries(): Promise<FetchInquiriesResult> {
     if (!supabase || !isSupabaseConfigured) {
-      return { inquiries: [], error: 'Supabase is not configured.' };
+      return { inquiries: [], error: 'Inbox service is currently unavailable.' };
     }
 
     try {
@@ -121,7 +120,7 @@ export const contactService = {
     read: boolean
   ): Promise<{ ok: boolean; error: string | null }> {
     if (!supabase || !isSupabaseConfigured) {
-      return { ok: false, error: 'Supabase is not configured.' };
+      return { ok: false, error: 'Inbox service is currently unavailable.' };
     }
     try {
       const { error } = await supabase
@@ -140,7 +139,7 @@ export const contactService = {
 
   async deleteInquiry(id: string): Promise<{ ok: boolean; error: string | null }> {
     if (!supabase || !isSupabaseConfigured) {
-      return { ok: false, error: 'Supabase is not configured.' };
+      return { ok: false, error: 'Inbox service is currently unavailable.' };
     }
     try {
       const { error } = await supabase

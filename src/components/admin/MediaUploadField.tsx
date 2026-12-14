@@ -76,7 +76,7 @@ export function MediaUploadField({
         {uploadSuccess && (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0D9488] dark:text-[#2DD4BF]">
             <Check className="h-3 w-3" />
-            Uploaded to Supabase Storage
+            {kind === 'image' ? 'Image uploaded' : 'File uploaded'}
           </span>
         )}
       </div>

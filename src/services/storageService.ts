@@ -1,4 +1,4 @@
-import { getSupabaseConfigStatus, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export type MediaFolder = 'covers' | 'articles' | 'avatars' | 'documents';
 
@@ -43,11 +43,10 @@ export const storageService = {
     kind: 'image' | 'pdf' = 'image'
   ): Promise<MediaUploadResult> {
     if (!supabase || !isSupabaseConfigured) {
-      const status = getSupabaseConfigStatus();
       return {
         publicUrl: null,
         path: null,
-        error: `Supabase is not configured (${status.missingVars.join(', ')} missing).`,
+        error: 'Media upload service is currently unavailable.',
       };
     }
 
@@ -102,7 +101,7 @@ export const storageService = {
           path: null,
           error:
             uploadError.message ||
-            'Upload failed. Ensure the public "media" storage bucket and policies are created in Supabase.',
+            'Upload failed. Please verify media storage permissions and try again.',
         };
       }
 

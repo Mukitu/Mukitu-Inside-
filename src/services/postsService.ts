@@ -1,5 +1,5 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
-import { getSupabaseConfigStatus, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   CreatePostInput,
   Post,
@@ -108,10 +108,7 @@ export function formatPostDate(isoDate: string): string {
 
 function requireClient() {
   if (!supabase || !isSupabaseConfigured) {
-    const status = getSupabaseConfigStatus();
-    throw new Error(
-      `Supabase is not configured. Missing: ${status.missingVars.join(', ')}.`
-    );
+    throw new Error('Publishing service is currently unavailable.');
   }
   return supabase;
 }
@@ -148,7 +145,7 @@ export const postsService = {
         return {
           posts: [],
           configured: true,
-          error: error.message || 'Unable to fetch entries from Supabase.',
+          error: error.message || 'Unable to load published entries right now.',
         };
       }
 
@@ -184,7 +181,7 @@ export const postsService = {
         error:
           err instanceof Error
             ? err.message
-            : 'Unexpected network error while querying Supabase.',
+            : 'Unexpected network error while loading entries.',
       };
     }
   },
@@ -219,7 +216,7 @@ export const postsService = {
       .single();
 
     if (error || !data) {
-      throw new Error(error?.message || 'Failed to create post in Supabase.');
+      throw new Error(error?.message || 'Failed to create post.');
     }
 
     return normalizePost(data as Record<string, unknown>);
@@ -278,7 +275,7 @@ export const postsService = {
       .single();
 
     if (error || !data) {
-      throw new Error(error?.message || 'Failed to update post in Supabase.');
+      throw new Error(error?.message || 'Failed to update post.');
     }
 
     return normalizePost(data as Record<string, unknown>);
@@ -288,7 +285,7 @@ export const postsService = {
     const client = requireClient();
     const { error } = await client.from('posts').delete().eq('id', id);
     if (error) {
-      throw new Error(error.message || 'Failed to delete post in Supabase.');
+      throw new Error(error.message || 'Failed to delete post.');
     }
   },
 

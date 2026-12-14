@@ -10,6 +10,7 @@ import { isSafeHttpUrl, sanitizeImageUrl } from '../utils/url';
 
 const SCRIPT_ID = 'mukitu-person-jsonld';
 export const CANONICAL_ORIGIN = 'https://www.mukituinside.dev';
+const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-default.png`;
 
 const CATEGORY_PATH_MAP: Record<PostCategory, string> = {
   Research: '/research',
@@ -62,11 +63,6 @@ function upsertMetaTag(
     document.head.appendChild(el);
   }
   el.setAttribute('content', content);
-}
-
-function removeMetaTag(attrName: 'name' | 'property', attrValue: string) {
-  const el = document.querySelector(`meta[${attrName}="${attrValue}"]`);
-  if (el) el.remove();
 }
 
 function upsertCanonicalLink(href: string) {
@@ -199,7 +195,22 @@ export function buildPersonJsonLd(
     },
   };
 
-  const graph: Record<string, unknown>[] = [personEntity, profilePageEntity];
+  const websiteEntity: Record<string, unknown> = {
+    '@type': 'WebSite',
+    '@id': `${officialUrl}/#website`,
+    url: officialUrl,
+    name: globalSettings.siteTitle.trim() || 'Mukitu Inside',
+    description: seo.description.trim() || globalSettings.tagline.trim(),
+    publisher: {
+      '@id': personId,
+    },
+  };
+
+  const graph: Record<string, unknown>[] = [
+    personEntity,
+    websiteEntity,
+    profilePageEntity,
+  ];
 
   if (activePost) {
     const postUrl = `${CANONICAL_ORIGIN}/post/${encodeURIComponent(activePost.slug)}`;
@@ -324,13 +335,11 @@ export function PersonSchemaInjector({
     upsertMetaTag('name', 'twitter:title', pageTitle);
     upsertMetaTag('name', 'twitter:description', pageDescription);
 
-    if (pageImage) {
-      upsertMetaTag('property', 'og:image', pageImage);
-      upsertMetaTag('name', 'twitter:image', pageImage);
-    } else {
-      removeMetaTag('property', 'og:image');
-      removeMetaTag('name', 'twitter:image');
-    }
+    const resolvedOgImage = pageImage || DEFAULT_OG_IMAGE;
+    upsertMetaTag('property', 'og:image', resolvedOgImage);
+    upsertMetaTag('property', 'og:image:width', '1200');
+    upsertMetaTag('property', 'og:image:height', '630');
+    upsertMetaTag('name', 'twitter:image', resolvedOgImage);
   }, [seo, globalSettings, route, activePost]);
 
   return null;
