@@ -6,6 +6,17 @@
     },
     {
       "source": "/post/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(whatsapp|facebookexternalhit|facebot|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|pinterest|embedly|skypeuripreview|viber|kakaotalk).*"
+        }
+      ],
+      "destination": "/api/meta?slug=:slug&mode=bot"
+    },
+    {
+      "source": "/post/:slug",
       "destination": "/api/meta?slug=:slug"
     },
     {

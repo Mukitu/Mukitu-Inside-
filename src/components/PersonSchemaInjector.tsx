@@ -335,8 +335,33 @@ export function PersonSchemaInjector({
     upsertMetaTag('name', 'twitter:title', pageTitle);
     upsertMetaTag('name', 'twitter:description', pageDescription);
 
-    const resolvedOgImage = pageImage || DEFAULT_OG_IMAGE;
+    const isPostWithCover =
+      route.view === 'post' &&
+      Boolean(activePost) &&
+      Boolean(activePost?.cover_image_url && isSafeHttpUrl(activePost.cover_image_url));
+
+    let resolvedOgImage = pageImage || DEFAULT_OG_IMAGE;
+    let resolvedImageType = 'image/png';
+
+    if (isPostWithCover && activePost) {
+      const parsedMs = Date.parse(activePost.updated_at || activePost.created_at);
+      const versionToken =
+        Number.isFinite(parsedMs) && parsedMs > 0
+          ? Math.floor(parsedMs / 1000).toString(36)
+          : '1';
+      resolvedOgImage = `${CANONICAL_ORIGIN}/api/og-image?slug=${encodeURIComponent(
+        activePost.slug
+      )}&v=${versionToken}`;
+      resolvedImageType = 'image/jpeg';
+    } else if (/\.jpe?g(\?|$)/i.test(resolvedOgImage)) {
+      resolvedImageType = 'image/jpeg';
+    } else if (/\.webp(\?|$)/i.test(resolvedOgImage)) {
+      resolvedImageType = 'image/webp';
+    }
+
     upsertMetaTag('property', 'og:image', resolvedOgImage);
+    upsertMetaTag('property', 'og:image:secure_url', resolvedOgImage);
+    upsertMetaTag('property', 'og:image:type', resolvedImageType);
     upsertMetaTag('property', 'og:image:width', '1200');
     upsertMetaTag('property', 'og:image:height', '630');
     upsertMetaTag('name', 'twitter:image', resolvedOgImage);

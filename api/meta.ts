@@ -55,18 +55,13 @@ function escapeJsonLd(value: unknown): string {
     .replace(/\u2029/g, '\\u2029');
 }
 
-function sanitizeAbsoluteHttpUrl(raw: string | null | undefined): string | null {
-  if (!raw || typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
+function isSafeHttpsUrl(raw: string | null | undefined): boolean {
+  if (!raw || typeof raw !== 'string') return false;
   try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      return parsed.toString();
-    }
-    return null;
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:';
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -80,6 +75,7 @@ function isSafeSupabaseBaseUrl(raw: string): boolean {
       host === 'localhost' ||
       host === '127.0.0.1' ||
       host === '::1' ||
+      host === '0.0.0.0' ||
       host === '169.254.169.254' ||
       host.startsWith('10.') ||
       host.startsWith('192.168.') ||
@@ -125,6 +121,19 @@ function extractSlug(req: VercelRequest): string | null {
   return decoded;
 }
 
+function isBotMode(req: VercelRequest): boolean {
+  const modeParam = req.query?.mode;
+  const mode = Array.isArray(modeParam) ? modeParam[0] : modeParam;
+  return mode === 'bot';
+}
+
+function buildVersionToken(updatedAt: string | null | undefined): string {
+  if (!updatedAt) return '1';
+  const ms = Date.parse(updatedAt);
+  if (!Number.isFinite(ms) || ms <= 0) return '1';
+  return Math.floor(ms / 1000).toString(36);
+}
+
 async function fetchPublishedPostBySlug(slug: string): Promise<PostMetaRow | null> {
   const supabaseUrl = (
     process.env.SUPABASE_URL ||
@@ -148,7 +157,7 @@ async function fetchPublishedPostBySlug(slug: string): Promise<PostMetaRow | nul
   )}&published=eq.true&select=slug,title,subtitle,excerpt,category,cover_image_url,created_at,updated_at&limit=1`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const timer = setTimeout(() => controller.abort(), 4000);
 
   try {
     const response = await fetch(endpoint, {
@@ -237,28 +246,51 @@ async function loadSpaIndexHtml(): Promise<string | null> {
   }
 }
 
-function buildDynamicHeadTags(post: PostMetaRow | null, slug: string | null): string {
+interface ResolvedPostMeta {
+  pageTitle: string;
+  ogTitle: string;
+  summary: string;
+  canonicalUrl: string;
+  ogType: 'article' | 'website';
+  imageUrl: string;
+  imageMimeType: 'image/jpeg' | 'image/png';
+  category: string;
+  headTagsHtml: string;
+}
+
+function resolvePostMeta(post: PostMetaRow | null, slug: string | null): ResolvedPostMeta {
   const safeSlug = post?.slug ?? slug ?? '';
   const encodedSlug = encodeURIComponent(safeSlug);
   const canonicalUrl = safeSlug
     ? `${CANONICAL_ORIGIN}/post/${encodedSlug}`
     : `${CANONICAL_ORIGIN}/`;
 
-  const rawTitle = post ? post.title.trim() : DEFAULT_TITLE;
-  const pageTitle = post ? `${rawTitle} — ${SITE_NAME}` : DEFAULT_TITLE;
+  const ogTitle = post ? post.title.trim() : DEFAULT_TITLE;
+  const pageTitle = post ? `${ogTitle} — ${SITE_NAME}` : DEFAULT_TITLE;
   const rawSummary =
     post?.excerpt?.trim() ||
     post?.subtitle?.trim() ||
     (post
-      ? `Read "${rawTitle}" in ${post.category} on ${SITE_NAME} by ${AUTHOR_NAME}.`
+      ? `Read "${ogTitle}" in ${post.category} on ${SITE_NAME} by ${AUTHOR_NAME}.`
       : DEFAULT_DESCRIPTION);
   const summary =
     rawSummary.length > 260 ? `${rawSummary.slice(0, 257).trimEnd()}...` : rawSummary;
 
+  // Use reliable /api/og-image endpoint (WhatsApp-safe 1200x630 baseline JPEG < 260 KB)
+  // whenever the post has a verified HTTPS cover image; otherwise fall back to og-default.png.
+  const hasVerifiedCover = Boolean(post && isSafeHttpsUrl(post.cover_image_url));
+  const versionToken = buildVersionToken(post?.updated_at || post?.created_at);
   const imageUrl =
-    sanitizeAbsoluteHttpUrl(post?.cover_image_url) || DEFAULT_OG_IMAGE;
-  const ogType = post ? 'article' : 'website';
-  const category = post?.category === 'Notes' ? 'Articles' : post?.category || 'Articles';
+    hasVerifiedCover && safeSlug
+      ? `${CANONICAL_ORIGIN}/api/og-image?slug=${encodedSlug}&v=${versionToken}`
+      : DEFAULT_OG_IMAGE;
+  const imageMimeType: 'image/jpeg' | 'image/png' = hasVerifiedCover
+    ? 'image/jpeg'
+    : 'image/png';
+
+  const ogType: 'article' | 'website' = post ? 'article' : 'website';
+  const category =
+    post?.category === 'Notes' ? 'Articles' : post?.category || 'Articles';
 
   const jsonLd = post
     ? {
@@ -268,7 +300,7 @@ function buildDynamicHeadTags(post: PostMetaRow | null, slug: string | null): st
           '@type': 'WebPage',
           '@id': canonicalUrl,
         },
-        headline: rawTitle,
+        headline: ogTitle,
         description: summary,
         image: [imageUrl],
         datePublished: post.created_at,
@@ -283,10 +315,6 @@ function buildDynamicHeadTags(post: PostMetaRow | null, slug: string | null): st
           '@type': 'Organization',
           name: SITE_NAME,
           url: CANONICAL_ORIGIN,
-          logo: {
-            '@type': 'ImageObject',
-            url: `${CANONICAL_ORIGIN}/favicon-192x192.png`,
-          },
         },
       }
     : {
@@ -305,14 +333,15 @@ function buildDynamicHeadTags(post: PostMetaRow | null, slug: string | null): st
     `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
     `<meta property="og:type" content="${escapeHtml(ogType)}" />`,
     `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}" />`,
-    `<meta property="og:title" content="${escapeHtml(rawTitle)}" />`,
+    `<meta property="og:title" content="${escapeHtml(ogTitle)}" />`,
     `<meta property="og:description" content="${escapeHtml(summary)}" />`,
     `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
     `<meta property="og:image" content="${escapeHtml(imageUrl)}" />`,
     `<meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}" />`,
+    `<meta property="og:image:type" content="${imageMimeType}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
-    `<meta property="og:image:alt" content="${escapeHtml(rawTitle)}" />`,
+    `<meta property="og:image:alt" content="${escapeHtml(ogTitle)}" />`,
   ];
 
   if (post) {
@@ -326,27 +355,53 @@ function buildDynamicHeadTags(post: PostMetaRow | null, slug: string | null): st
 
   lines.push(
     `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${escapeHtml(rawTitle)}" />`,
+    `<meta name="twitter:title" content="${escapeHtml(ogTitle)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(summary)}" />`,
     `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`,
+    `<meta name="twitter:image:alt" content="${escapeHtml(ogTitle)}" />`,
     `<script id="mukitu-person-jsonld" type="application/ld+json">${escapeJsonLd(
       jsonLd
     )}</script>`
   );
 
-  return lines.join('\n    ');
+  return {
+    pageTitle,
+    ogTitle,
+    summary,
+    canonicalUrl,
+    ogType,
+    imageUrl,
+    imageMimeType,
+    category,
+    headTagsHtml: lines.join('\n    '),
+  };
 }
 
 function injectMetaIntoSpaHtml(spaHtml: string, dynamicHeadTags: string): string {
   const cleaned = spaHtml
     .replace(/<title>[\s\S]*?<\/title>/gi, '')
-    .replace(/<meta\s+[^>]*name=["'](?:description|robots|author|twitter:[^"']+)["'][^>]*\/?>/gi, '')
-    .replace(/<meta\s+[^>]*property=["'](?:og:[^"']+|article:[^"']+)["'][^>]*\/?>/gi, '')
+    .replace(
+      /<meta\s+[^>]*name=["'](?:description|robots|author|twitter:[^"']+)["'][^>]*\/?>/gi,
+      ''
+    )
+    .replace(
+      /<meta\s+[^>]*property=["'](?:og:[^"']+|article:[^"']+)["'][^>]*\/?>/gi,
+      ''
+    )
     .replace(/<link\s+[^>]*rel=["']canonical["'][^>]*\/?>/gi, '')
     .replace(
       /<script\s+[^>]*id=["']mukitu-person-jsonld["'][^>]*>[\s\S]*?<\/script>/gi,
       ''
     );
+
+  // Inject dynamic OG & Twitter tags near the TOP of <head> (before favicons/fonts)
+  // so every crawler reads og:image first without hitting HTML byte limits.
+  if (/<meta\s+charset=["'][^"']+["']\s*\/?>/i.test(cleaned)) {
+    return cleaned.replace(
+      /(<meta\s+charset=["'][^"']+["']\s*\/?>)/i,
+      `$1\n    ${dynamicHeadTags}`
+    );
+  }
 
   if (cleaned.includes('</head>')) {
     return cleaned.replace('</head>', `    ${dynamicHeadTags}\n  </head>`);
@@ -354,27 +409,50 @@ function injectMetaIntoSpaHtml(spaHtml: string, dynamicHeadTags: string): string
   return cleaned;
 }
 
-function buildStandaloneFallbackHtml(
-  post: PostMetaRow | null,
-  slug: string | null,
-  dynamicHeadTags: string
-): string {
-  const safeSlug = post?.slug ?? slug ?? '';
-  const encodedSlug = encodeURIComponent(safeSlug);
-  const title = post ? post.title.trim() : DEFAULT_TITLE;
-  const summary =
-    post?.excerpt?.trim() || post?.subtitle?.trim() || DEFAULT_DESCRIPTION;
-  const spaFallbackHref = safeSlug ? `/#/post/${encodedSlug}` : '/';
-
+/**
+ * Lean, ultra-fast HTML served specifically to social link preview crawlers
+ * (WhatsApp, Facebook, Messenger, X/Twitter, LinkedIn, Slack, Discord, Telegram).
+ * Intentionally omits <link rel="icon"> / <link rel="apple-touch-icon"> so WhatsApp
+ * never substitutes the site favicon for the article cover image.
+ */
+function buildSocialCrawlerHtml(meta: ResolvedPostMeta): string {
   return `<!doctype html>
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
-    <meta name="theme-color" content="#FAF9F6" />
-    ${dynamicHeadTags}
+    ${meta.headTagsHtml}
+  </head>
+  <body>
+    <main>
+      <article>
+        <h1>${escapeHtml(meta.ogTitle)}</h1>
+        <p>${escapeHtml(meta.summary)}</p>
+        <img src="${escapeHtml(meta.imageUrl)}" alt="${escapeHtml(
+    meta.ogTitle
+  )}" width="1200" height="630" />
+        <p><a href="${escapeHtml(meta.canonicalUrl)}">Read on ${escapeHtml(
+    SITE_NAME
+  )}</a></p>
+      </article>
+    </main>
+  </body>
+</html>`;
+}
+
+function buildStandaloneFallbackHtml(
+  slug: string | null,
+  meta: ResolvedPostMeta
+): string {
+  const encodedSlug = slug ? encodeURIComponent(slug) : '';
+  const spaFallbackHref = encodedSlug ? `/#/post/${encodedSlug}` : '/';
+
+  return `<!doctype html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    ${meta.headTagsHtml}
     <script>
       (function () {
         var ua = (navigator.userAgent || '').toLowerCase();
@@ -391,10 +469,10 @@ function buildStandaloneFallbackHtml(
         SITE_NAME
       )}</p>
       <h1 style="font-size: 32px; line-height: 1.2; margin: 12px 0;">${escapeHtml(
-        title
+        meta.ogTitle
       )}</h1>
       <p style="font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.6; color: #4B5563;">${escapeHtml(
-        summary
+        meta.summary
       )}</p>
       <p style="margin-top: 24px; font-family: system-ui, sans-serif; font-size: 14px;">
         <a href="${escapeHtml(
@@ -415,16 +493,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const slug = extractSlug(req);
+  const botMode = isBotMode(req);
 
-  const [post, spaHtml] = await Promise.all([
-    slug ? fetchPublishedPostBySlug(slug) : Promise.resolve(null),
-    loadSpaIndexHtml(),
-  ]);
+  const post = slug ? await fetchPublishedPostBySlug(slug) : null;
+  const meta = resolvePostMeta(post, slug);
 
-  const dynamicHeadTags = buildDynamicHeadTags(post, slug);
-  const html = spaHtml
-    ? injectMetaIntoSpaHtml(spaHtml, dynamicHeadTags)
-    : buildStandaloneFallbackHtml(post, slug, dynamicHeadTags);
+  let html: string;
+  if (botMode) {
+    html = buildSocialCrawlerHtml(meta);
+  } else {
+    const spaHtml = await loadSpaIndexHtml();
+    html = spaHtml
+      ? injectMetaIntoSpaHtml(spaHtml, meta.headTagsHtml)
+      : buildStandaloneFallbackHtml(post?.slug ?? slug, meta);
+  }
 
   res
     .status(200)
@@ -433,6 +515,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       'Cache-Control',
       'public, max-age=60, s-maxage=300, stale-while-revalidate=86400'
     )
-    .setHeader('X-Content-Type-Options', 'nosniff')
-    .send(html);
+    .setHeader('X-Content-Type-Options', 'nosniff');
+
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+
+  res.send(html);
 }
