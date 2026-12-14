@@ -103,40 +103,59 @@
   font-family: "Latin Modern Roman", "Computer Modern Serif", Georgia, Cambria, "Times New Roman", Times, serif;
 }
 
-/* Exact A4 Academic Print Styles for LaTeX CV */
+/* Exact A4 Academic Print Styles (CV & Research Paper PDFs — zero browser headers/footers) */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 14mm 15mm;
+    margin: 0mm;
   }
-  header:not(.cv-sheet-header),
+  header:not(.cv-sheet-header):not(.article-print-header),
   footer,
   .no-print {
     display: none !important;
   }
-  html,
-  body {
+  html {
+    margin: 0 !important;
+    padding: 0 !important;
     background: #ffffff !important;
     color: #111827 !important;
     overflow: visible !important;
   }
-  .cv-print-container {
+  body {
+    margin: 0 !important;
+    padding: 16mm 18mm !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .cv-print-container,
+  .article-print-container {
     max-width: 100% !important;
     width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
   }
-  .cv-sheet {
+  .article-print-grid {
+    display: block !important;
+  }
+  .cv-sheet,
+  .article-print-surface {
     border: none !important;
     padding: 0 !important;
     background: #ffffff !important;
     color: #111827 !important;
     box-shadow: none !important;
   }
-  .cv-section {
+  .cv-section,
+  .article-print-block {
     break-inside: avoid;
   }
-  .cv-latex-section-heading {
+  .cv-latex-section-heading,
+  .article-print-container h1,
+  .article-print-container h2,
+  .article-print-container h3 {
     break-after: avoid;
   }
 }

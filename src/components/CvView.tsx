@@ -3,7 +3,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
-  Code2,
   Copy,
   Download,
   FileDown,
@@ -11,7 +10,6 @@ import {
 } from 'lucide-react';
 import type { AppRoute, CvSettings, Post } from '../types/content';
 import { formatPostDate } from '../services/postsService';
-import { downloadTexFile, generateLatexFromStructuredCv } from '../utils/latexCv';
 import { isSafeHttpUrl, sanitizeHref } from '../utils/url';
 import { LatexCvRenderer } from './LatexCvRenderer';
 
@@ -60,15 +58,6 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
     URL.revokeObjectURL(url);
   };
 
-  const handleDownloadTex = () => {
-    const tex =
-      isLatexMode && cvSettings.latexSource.trim()
-        ? cvSettings.latexSource
-        : generateLatexFromStructuredCv(cvSettings);
-    const baseName = `${cvSettings.fullName.replace(/\s+/g, '_')}_CV`;
-    downloadTexFile(baseName, tex);
-  };
-
   return (
     <div className="mx-auto max-w-[920px] px-3 sm:px-6 lg:px-8 py-8 sm:py-14 cv-print-container">
       {/* Top Action Bar (Hidden in Print) */}
@@ -96,24 +85,16 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleDownloadTex}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3.5 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] transition-colors whitespace-nowrap shrink-0"
-          >
-            <Code2 className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
-            <span>Download .tex</span>
-          </button>
-
           {safePdfUrl && (
             <a
               href={safePdfUrl}
               target="_blank"
               rel="noopener noreferrer"
+              download
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3.5 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] transition-colors whitespace-nowrap shrink-0"
             >
               <FileDown className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
-              <span>Download PDF</span>
+              <span>Direct PDF</span>
             </a>
           )}
 
@@ -123,7 +104,7 @@ export function CvView({ cvSettings, posts, onNavigate }: CvViewProps) {
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111827] dark:bg-[#0D9488] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488]"
           >
             <Printer className="h-3.5 w-3.5" />
-            <span>Print / Save as PDF</span>
+            <span>Download / Print PDF</span>
           </button>
         </div>
       </div>

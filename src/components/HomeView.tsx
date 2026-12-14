@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -78,6 +78,41 @@ function parseInternalRoute(rawUrl: string): AppRoute | null {
     }
   }
   return null;
+}
+
+/**
+ * Turns known bare domains (such as mukisoft.tech or ssrn.com/abstract=...)
+ * inside CMS-editable profile copy into clean clickable external links.
+ */
+function renderLinkedCredentialText(text: string) {
+  const tokenRegex =
+    /(https?:\/\/[^\s]+|(?:www\.)?mukisoft\.tech(?:\/[^\s]*)?|ssrn\.com\/abstract=\d+)/gi;
+  const parts = text.split(tokenRegex);
+  if (parts.length === 1) return text;
+
+  return parts.map((part, idx) => {
+    if (idx % 2 === 1) {
+      const normalizedHref = /^https?:\/\//i.test(part)
+        ? part
+        : `https://${part}`;
+      const safeUrl = sanitizeHref(normalizedHref);
+      if (safeUrl) {
+        return (
+          <a
+            key={`${part}-${idx}`}
+            href={safeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 font-mono text-[11px] text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-2 break-all"
+          >
+            <span>{part.replace(/^https?:\/\//i, '')}</span>
+            <ArrowUpRight className="h-3 w-3 shrink-0" />
+          </a>
+        );
+      }
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
 }
 
 export function HomeView({
@@ -349,10 +384,18 @@ export function HomeView({
 
                   <div className="py-3">
                     <dt className="font-medium text-[#0D9488] dark:text-[#2DD4BF]">
-                      {homeSettings.founderBadgeTitle}
+                      <a
+                        href="https://mukisoft.tech"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 hover:underline underline-offset-2"
+                      >
+                        <span>{homeSettings.founderBadgeTitle}</span>
+                        <ArrowUpRight className="h-3 w-3 shrink-0" />
+                      </a>
                     </dt>
                     <dd className="mt-1 text-[#374151] dark:text-[#D1D5DB] leading-relaxed break-words">
-                      {homeSettings.founderBadgeDetail}
+                      {renderLinkedCredentialText(homeSettings.founderBadgeDetail)}
                     </dd>
                   </div>
 
@@ -368,7 +411,9 @@ export function HomeView({
                           rel="noopener noreferrer"
                           className="inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-2 break-all"
                         >
-                          <span className="break-all">{homeSettings.ssrnLabel || safeSsrnUrl}</span>
+                          <span className="break-all">
+                            {homeSettings.ssrnLabel || safeSsrnUrl.replace(/^https?:\/\//, '')}
+                          </span>
                           <ArrowUpRight className="h-3 w-3 shrink-0" />
                         </a>
                       </dd>

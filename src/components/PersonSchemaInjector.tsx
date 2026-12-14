@@ -81,6 +81,50 @@ function upsertCanonicalLink(href: string) {
   link.setAttribute('href', href);
 }
 
+function ensureBrandFavicons() {
+  const specs: Array<{
+    selector: string;
+    rel: string;
+    href: string;
+    type?: string;
+    sizes?: string;
+  }> = [
+    {
+      selector: 'link[rel="icon"][type="image/svg+xml"]',
+      rel: 'icon',
+      type: 'image/svg+xml',
+      href: '/favicon.svg?v=2',
+    },
+    {
+      selector: 'link[rel="icon"][sizes="32x32"]',
+      rel: 'icon',
+      type: 'image/png',
+      sizes: '32x32',
+      href: '/favicon-32x32.png?v=2',
+    },
+    {
+      selector: 'link[rel="apple-touch-icon"]',
+      rel: 'apple-touch-icon',
+      sizes: '180x180',
+      href: '/apple-touch-icon.png?v=2',
+    },
+  ];
+
+  for (const spec of specs) {
+    let el = document.querySelector(spec.selector) as HTMLLinkElement | null;
+    if (!el) {
+      el = document.createElement('link');
+      el.setAttribute('rel', spec.rel);
+      if (spec.type) el.setAttribute('type', spec.type);
+      if (spec.sizes) el.setAttribute('sizes', spec.sizes);
+      document.head.appendChild(el);
+    }
+    if (el.getAttribute('href') !== spec.href) {
+      el.setAttribute('href', spec.href);
+    }
+  }
+}
+
 export function buildPersonJsonLd(
   seo: SeoPersonSettings,
   globalSettings: GlobalSettings,
@@ -259,6 +303,7 @@ export function PersonSchemaInjector({
     const canonicalUrl = `${CANONICAL_ORIGIN}${canonicalPath}`;
 
     document.title = pageTitle;
+    ensureBrandFavicons();
     upsertCanonicalLink(canonicalUrl);
     upsertMetaTag('name', 'description', pageDescription);
     upsertMetaTag(

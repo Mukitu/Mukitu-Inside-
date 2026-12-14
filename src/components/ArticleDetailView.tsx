@@ -9,6 +9,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileDown,
   Link2,
   List,
 } from 'lucide-react';
@@ -41,6 +42,16 @@ function getExternalLinkLabel(url: string): string {
   if (lower.includes('arxiv.org')) return 'Read on arXiv';
   if (lower.includes('scholar.google')) return 'View on Google Scholar';
   return 'External Resource / Live Demo';
+}
+
+function isDirectPdfUrl(url: string | null): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.pathname.toLowerCase().endsWith('.pdf');
+  } catch {
+    return url.toLowerCase().split('?')[0].endsWith('.pdf');
+  }
 }
 
 export function ArticleDetailView({
@@ -200,11 +211,18 @@ export function ArticleDetailView({
     URL.revokeObjectURL(url);
   };
 
+  const safeExternalUrl = sanitizeHref(post.external_url);
+  const directPdfUrl = isDirectPdfUrl(safeExternalUrl) ? safeExternalUrl : null;
+  const externalVenueUrl =
+    safeExternalUrl && !directPdfUrl ? safeExternalUrl : null;
+  const pdfButtonLabel =
+    post.category === 'Research' ? 'Download Paper PDF' : 'Download Article PDF';
+
   return (
     <>
       <div
         aria-hidden="true"
-        className="fixed top-0 left-0 right-0 z-50 h-[2px] bg-transparent pointer-events-none"
+        className="no-print fixed top-0 left-0 right-0 z-50 h-[2px] bg-transparent pointer-events-none"
       >
         <div
           className="h-full bg-[#0D9488] dark:bg-[#2DD4BF] transition-[width] duration-150"
@@ -212,11 +230,11 @@ export function ArticleDetailView({
         />
       </div>
 
-      <div className="mx-auto max-w-[1140px] px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,780px)_256px] lg:justify-between gap-12 items-start">
+      <div className="mx-auto max-w-[1140px] px-4 sm:px-6 lg:px-8 py-10 sm:py-14 article-print-container">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,780px)_256px] lg:justify-between gap-12 items-start article-print-grid">
           {/* Primary 780px Editorial Reading Column */}
           <article className="min-w-0">
-            <div className="mb-8 flex items-center justify-between gap-4">
+            <div className="no-print mb-8 flex items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={() => onNavigate({ view: 'home' })}
@@ -247,7 +265,7 @@ export function ArticleDetailView({
               </button>
             </div>
 
-            <header className="border-b border-[#E5E7EB] dark:border-[#262D38] pb-8">
+            <header className="article-print-header border-b border-[#E5E7EB] dark:border-[#262D38] pb-8">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                 <button
                   type="button"
@@ -309,63 +327,81 @@ export function ArticleDetailView({
                 </span>
               </div>
 
-              {/* External Resource Action Bar */}
-              {(sanitizeHref(post.external_url) || showRepo || showBibtex) && (
-                <div className="mt-6 flex flex-wrap items-center gap-2.5 pt-1">
-                  {sanitizeHref(post.external_url) && (
-                    <a
-                      href={sanitizeHref(post.external_url)!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[#111827] dark:bg-[#0D9488] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0"
-                    >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      <span>{getExternalLinkLabel(post.external_url!)}</span>
-                      <ArrowUpRight className="h-3.5 w-3.5 opacity-75" />
-                    </a>
-                  )}
+              {/* External Resource & Paper PDF Action Bar (Hidden in Print) */}
+              <div className="no-print mt-6 flex flex-wrap items-center gap-2.5 pt-1">
+                {externalVenueUrl && (
+                  <a
+                    href={externalVenueUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[#111827] dark:bg-[#0D9488] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>{getExternalLinkLabel(externalVenueUrl)}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 opacity-75" />
+                  </a>
+                )}
 
-                  {showRepo && (
-                    <a
-                      href={sanitizeHref(post.repo_url)!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3.5 py-2 text-xs font-medium text-[#111827] dark:text-[#E5E7EB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      <span>GitHub Repository</span>
-                      <ArrowUpRight className="h-3.5 w-3.5 opacity-75" />
-                    </a>
-                  )}
+                {directPdfUrl ? (
+                  <a
+                    href={directPdfUrl}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      externalVenueUrl
+                        ? 'border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] text-[#111827] dark:text-[#E5E7EB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF]'
+                        : 'bg-[#111827] dark:bg-[#0D9488] text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6]'
+                    }`}
+                  >
+                    <FileDown
+                      className={`h-3.5 w-3.5 ${
+                        externalVenueUrl
+                          ? 'text-[#0D9488] dark:text-[#2DD4BF]'
+                          : 'text-white'
+                      }`}
+                    />
+                    <span>{pdfButtonLabel}</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      externalVenueUrl
+                        ? 'border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] text-[#111827] dark:text-[#E5E7EB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF]'
+                        : 'bg-[#111827] dark:bg-[#0D9488] text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6]'
+                    }`}
+                  >
+                    <FileDown
+                      className={`h-3.5 w-3.5 ${
+                        externalVenueUrl
+                          ? 'text-[#0D9488] dark:text-[#2DD4BF]'
+                          : 'text-white'
+                      }`}
+                    />
+                    <span>{pdfButtonLabel}</span>
+                  </button>
+                )}
 
-                  {showBibtex && (
-                    <button
-                      type="button"
-                      onClick={handleCopyBibtex}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3.5 py-2 text-xs font-medium text-[#111827] dark:text-[#E5E7EB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
-                    >
-                      {bibtexCopied ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
-                          <span className="text-[#0D9488] dark:text-[#2DD4BF]">
-                            Copied!
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5 text-[#6B7280]" />
-                          <span>Copy BibTeX</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-              )}
+                {showRepo && (
+                  <a
+                    href={sanitizeHref(post.repo_url)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3.5 py-2 text-xs font-medium text-[#111827] dark:text-[#E5E7EB] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>GitHub Repository</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 opacity-75" />
+                  </a>
+                )}
+              </div>
             </header>
 
             {/* Mobile & Tablet Collapsible "On This Page" TOC Accordion Drawer (< 1024px) */}
             {tocItems.length > 0 && (
-              <div className="lg:hidden mt-6 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden">
+              <div className="no-print lg:hidden mt-6 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setMobileTocOpen((prev) => !prev)}
@@ -461,12 +497,12 @@ export function ArticleDetailView({
               <MarkdownContent content={post.content} />
             </div>
 
-            {/* BibTeX Citation Card */}
+            {/* BibTeX Citation Card (Canonical single location for Copy BibTeX & Download .bib) */}
             {showBibtex && (
               <section
                 id="sec-bibtex"
                 aria-label="BibTeX Citation"
-                className="scroll-mt-28 mt-12 max-w-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden"
+                className="article-print-block scroll-mt-28 mt-12 max-w-full rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0F131A] px-4 sm:px-5 py-3.5">
                   <div className="min-w-0">
@@ -478,7 +514,7 @@ export function ArticleDetailView({
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="no-print flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={handleCopyBibtex}
@@ -516,7 +552,7 @@ export function ArticleDetailView({
             {/* Author Bio Card */}
             <section
               aria-label="About the Author"
-              className="mt-12 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-6"
+              className="no-print mt-12 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-6"
             >
               <div className="flex flex-col sm:flex-row items-start gap-5">
                 <div
@@ -570,7 +606,7 @@ export function ArticleDetailView({
             {(prevPost || nextPost) && (
               <nav
                 aria-label="Adjacent Publications"
-                className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[#E5E7EB] dark:border-[#262D38] pt-8"
+                className="no-print mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[#E5E7EB] dark:border-[#262D38] pt-8"
               >
                 <div>
                   {prevPost && (
@@ -622,7 +658,7 @@ export function ArticleDetailView({
 
             {/* Related Reading */}
             {relatedPosts.length > 0 && (
-              <section className="mt-12 border-t border-[#E5E7EB] dark:border-[#262D38] pt-10">
+              <section className="no-print mt-12 border-t border-[#E5E7EB] dark:border-[#262D38] pt-10">
                 <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#111827] dark:text-[#F9FAFB]">
                   Further Reading
                 </h2>
@@ -651,7 +687,7 @@ export function ArticleDetailView({
           </article>
 
           {/* Sticky Table of Contents Sidebar ("On This Page") */}
-          <aside className="hidden lg:block sticky top-32">
+          <aside className="no-print hidden lg:block sticky top-32">
             <div className="border-t border-[#E5E7EB] dark:border-[#262D38] pt-5">
               <p className="font-sans text-xs font-semibold text-[#111827] dark:text-[#F9FAFB]">
                 On This Page
@@ -694,39 +730,6 @@ export function ArticleDetailView({
                   <span>Reading progress</span>
                   <span className="font-mono">{Math.round(readProgress)}%</span>
                 </div>
-
-                {showBibtex && (
-                  <div className="flex flex-col gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleCopyBibtex}
-                      className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-3 py-1.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors"
-                    >
-                      {bibtexCopied ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
-                          <span className="text-[#0D9488] dark:text-[#2DD4BF]">
-                            Copied!
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5 text-[#6B7280]" />
-                          <span>Copy BibTeX</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleDownloadBibtex}
-                      className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-transparent px-3 py-1.5 text-xs font-medium text-[#4B5563] dark:text-[#9CA3AF] hover:border-[#0D9488] hover:text-[#111827] dark:hover:text-[#F3F4F6] transition-colors"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Download .bib</span>
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           </aside>
