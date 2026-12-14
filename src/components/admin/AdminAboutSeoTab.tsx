@@ -78,13 +78,15 @@ export function AdminAboutSeoTab({
     setIsSaving(true);
     setError(null);
 
-    const computedSubtitle = [about.bengaliName.trim(), about.siteTag.trim()]
+    const trimmedBengali = about.bengaliName.trim();
+    const computedSubtitle = [trimmedBengali, about.siteTag.trim()]
       .filter(Boolean)
       .join(' · ');
 
     const normalizedAbout: AboutSettings = {
       ...about,
-      subtitle: computedSubtitle || about.subtitle,
+      bengaliName: trimmedBengali,
+      subtitle: computedSubtitle,
       // Sync legacy team* fields with the first highlight block if present
       teamEyebrow: about.highlights[0]?.eyebrow ?? '',
       teamHeading: about.highlights[0]?.heading ?? '',
@@ -92,9 +94,14 @@ export function AdminAboutSeoTab({
       teamMembers: about.highlights[0]?.items ?? [],
     };
 
+    const normalizedSeo: SeoPersonSettings = {
+      ...seo,
+      alternateName: seo.alternateName.trim(),
+    };
+
     const [aboutRes, seoRes] = await Promise.all([
       settingsService.saveSettingSection('about', normalizedAbout),
-      settingsService.saveSettingSection('seo_person', seo),
+      settingsService.saveSettingSection('seo_person', normalizedSeo),
     ]);
 
     setIsSaving(false);
@@ -107,7 +114,8 @@ export function AdminAboutSeoTab({
     }
 
     setAbout(normalizedAbout);
-    onSaved(normalizedAbout, seo);
+    setSeo(normalizedSeo);
+    onSaved(normalizedAbout, normalizedSeo);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2600);
   };
@@ -301,15 +309,17 @@ export function AdminAboutSeoTab({
           </div>
           <div>
             <label className="block text-xs font-medium text-[#374151] dark:text-[#D1D5DB]">
-              Bengali Name
+              Bengali Name (Optional)
             </label>
             <input
               type="text"
               value={about.bengaliName}
-              onChange={(e) =>
-                setAbout((p) => ({ ...p, bengaliName: e.target.value }))
-              }
-              placeholder="মুকিতু ইসলাম নিশাত"
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                setAbout((p) => ({ ...p, bengaliName: nextVal }));
+                setSeo((prev) => ({ ...prev, alternateName: nextVal }));
+              }}
+              placeholder="Leave blank to omit from About & Schema"
               className="mt-1 h-10 w-full rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3 text-xs"
             />
           </div>
@@ -1168,12 +1178,17 @@ export function AdminAboutSeoTab({
           </div>
           <div>
             <label className="block text-xs font-medium text-[#374151] dark:text-[#D1D5DB]">
-              Alternate Name (Bengali / Native Script)
+              Alternate Name (Optional — omitted from JSON-LD when blank)
             </label>
             <input
               type="text"
               value={seo.alternateName}
-              onChange={(e) => setSeo((p) => ({ ...p, alternateName: e.target.value }))}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                setSeo((p) => ({ ...p, alternateName: nextVal }));
+                setAbout((prev) => ({ ...prev, bengaliName: nextVal }));
+              }}
+              placeholder="Leave blank to omit"
               className="mt-1 h-9 w-full rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#0D1014] px-3 text-xs"
             />
           </div>

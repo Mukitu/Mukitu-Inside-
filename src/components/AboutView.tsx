@@ -81,17 +81,11 @@ export function AboutView({
 
   const showAvatarPhoto = Boolean(safeAvatar && !avatarFailed);
 
-  // Header subtitle line derived dynamically from Bengali Name + Site Tag (falling back to subtitle if both empty)
-  const headerSublineParts = [
-    aboutSettings.bengaliName?.trim(),
-    aboutSettings.siteTag?.trim(),
-  ].filter(Boolean);
-  const headerSubline =
-    headerSublineParts.length > 0
-      ? headerSublineParts.join(' · ')
-      : aboutSettings.subtitle?.trim();
+  // Strictly respect empty Bengali Name — never fall back to stale or hardcoded values
+  const bengaliName = (aboutSettings.bengaliName ?? '').trim();
+  const siteTag = (aboutSettings.siteTag ?? '').trim();
+  const headerSubline = [bengaliName, siteTag].filter(Boolean).join(' · ');
 
-  // Dynamic Profile Links (uses About profileLinks; filters out empty or unsafe URLs)
   const visibleProfileLinks = (aboutSettings.profileLinks ?? []).filter(
     (item) => item.label.trim() && isSafeHttpUrl(item.url)
   );
@@ -128,101 +122,108 @@ export function AboutView({
   const hasLocation = Boolean(aboutSettings.location.trim());
 
   const cardDisplayName = seoPerson.fullName?.trim() || aboutSettings.heading?.trim();
-  const cardAlternateName =
-    aboutSettings.bengaliName?.trim() || seoPerson.alternateName?.trim();
 
   return (
-    <div className="mx-auto max-w-[1140px] px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-      {/* Dynamic Monograph Header */}
-      <header className="border-b border-[#E5E7EB] dark:border-[#262D38] pb-8">
+    <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+      {/* Authoritative Monograph Masthead */}
+      <header className="border-b border-[#E5E7EB] dark:border-[#262D38] pb-7 sm:pb-9">
         {aboutSettings.eyebrow?.trim() && (
-          <p className="text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0D9488] dark:text-[#2DD4BF]">
             {aboutSettings.eyebrow}
           </p>
         )}
-        <h1 className="mt-2 font-serif text-3xl sm:text-5xl font-semibold leading-[1.12] text-[#111827] dark:text-[#F9FAFB] break-words">
+        <h1 className="mt-2.5 font-serif text-3xl sm:text-[2.9rem] font-semibold leading-[1.1] tracking-tight text-[#111827] dark:text-[#F9FAFB] break-words">
           {aboutSettings.heading || cardDisplayName}
         </h1>
         {headerSubline && (
-          <p className="mt-2.5 font-serif text-lg italic text-[#6B7280] dark:text-[#9CA3AF] break-words">
+          <p className="mt-3 font-serif text-base sm:text-lg italic text-[#6B7280] dark:text-[#9CA3AF] break-words">
             {headerSubline}
           </p>
         )}
       </header>
 
-      {/* Editorial Two-Column Academic Biography Layout */}
-      <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        {/* Left Column: Dynamic Profile Photo / Monogram Card, Affiliation Details & Profile Links */}
-        <aside className="min-w-0 lg:col-span-4 space-y-6 lg:sticky lg:top-28">
-          <div className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden">
-            {/* Profile Photo or High-Contrast Monogram Block */}
-            <div className="relative bg-[#111827] dark:bg-[#0B0F17] px-8 py-10 text-center border-b border-[#E5E7EB] dark:border-[#262D38]">
-              {showAvatarPhoto && safeAvatar ? (
-                <div className="mx-auto h-28 w-28 overflow-hidden rounded-md border-2 border-[#0D9488]/60 bg-[#19212E] shadow-sm">
-                  <img
-                    src={safeAvatar}
-                    alt={`${cardDisplayName} profile portrait`}
-                    referrerPolicy="no-referrer"
-                    loading="eager"
-                    decoding="async"
-                    onError={() => setAvatarFailed(true)}
-                    className="h-full w-full object-cover object-top"
-                  />
-                </div>
-              ) : (
+      {/* Editorial Two-Column Researcher Monograph Layout */}
+      <div className="mt-10 sm:mt-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        {/* Left Column: Prominent Portrait Card, Academic Credentials & Verified Profile Links */}
+        <aside className="min-w-0 lg:col-span-4 lg:sticky lg:top-24">
+          <div className="rounded-lg border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            {/* Large, Full-Width Portrait Photograph or Editorial Monogram Fallback */}
+            {showAvatarPhoto && safeAvatar ? (
+              <div className="relative w-full aspect-[4/4.6] overflow-hidden bg-[#ECEAE4] dark:bg-[#19202B] border-b border-[#E5E7EB] dark:border-[#262D38]">
+                <img
+                  src={safeAvatar}
+                  alt={`${cardDisplayName} portrait`}
+                  referrerPolicy="no-referrer"
+                  loading="eager"
+                  decoding="async"
+                  onError={() => setAvatarFailed(true)}
+                  className="h-full w-full object-cover object-top"
+                />
+              </div>
+            ) : (
+              <div className="relative flex w-full aspect-[4/3] items-center justify-center bg-[#111827] dark:bg-[#0B0F17] border-b border-[#E5E7EB] dark:border-[#262D38]">
+                <div className="absolute inset-x-0 top-0 h-1 bg-[#0D9488]" />
                 <div
                   aria-hidden="true"
-                  className="mx-auto flex h-28 w-28 items-center justify-center rounded-md border border-white/15 bg-[#19212E] font-serif text-4xl font-semibold tracking-tight text-[#FAF9F6]"
+                  className="flex h-24 w-24 items-center justify-center rounded-md border border-white/15 bg-[#19212E] font-serif text-4xl font-semibold tracking-tight text-[#FAF9F6]"
                 >
                   {aboutSettings.monogram?.trim() || 'MN'}
                 </div>
-              )}
+              </div>
+            )}
+
+            {/* Identity Header Block */}
+            <div className="px-6 pt-6 pb-5 border-b border-[#E5E7EB] dark:border-[#262D38]">
               {cardDisplayName && (
-                <p className="mt-4 font-serif text-xl font-semibold text-[#FAF9F6] break-words">
+                <h2 className="font-serif text-[1.4rem] leading-snug font-semibold tracking-tight text-[#111827] dark:text-[#F9FAFB] break-words">
                   {cardDisplayName}
+                </h2>
+              )}
+              {bengaliName && (
+                <p className="mt-1 text-xs text-[#6B7280] dark:text-[#9CA3AF] break-words">
+                  {bengaliName}
                 </p>
               )}
-              {cardAlternateName && (
-                <p className="mt-1 text-xs text-[#9CA3AF] break-words">
-                  {cardAlternateName}
+              {aboutSettings.affiliationShort.trim() && (
+                <p className="mt-2 font-mono text-[11px] font-medium tracking-wide text-[#0D9488] dark:text-[#2DD4BF] break-words">
+                  {aboutSettings.affiliationShort}
                 </p>
               )}
             </div>
 
-            {/* Affiliation Details */}
+            {/* Scannable Academic & Affiliation Credentials */}
             <div className="p-6">
               {(hasAffiliation || hasOrganization || hasPhdTarget || hasLocation) && (
                 <dl className="divide-y divide-[#E5E7EB] dark:divide-[#262D38] text-xs">
                   {hasAffiliation && (
-                    <div className="py-3 first:pt-0">
-                      <dt className="font-medium text-[#6B7280] dark:text-[#9CA3AF]">
-                        Academic Affiliation
+                    <div className="py-3.5 first:pt-0">
+                      <dt className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#6B7280] dark:text-[#9CA3AF]">
+                        Academic Status
                       </dt>
-                      {aboutSettings.affiliationShort.trim() && (
-                        <dd className="mt-1 font-semibold text-[#111827] dark:text-[#F3F4F6] break-words">
-                          {aboutSettings.affiliationShort}
-                        </dd>
-                      )}
-                      {aboutSettings.affiliationDetail.trim() && (
-                        <dd className="mt-0.5 text-[#4B5563] dark:text-[#9CA3AF] break-words">
+                      {aboutSettings.affiliationDetail.trim() ? (
+                        <dd className="mt-1.5 leading-relaxed text-[#1F2937] dark:text-[#E5E7EB] break-words">
                           {aboutSettings.affiliationDetail}
+                        </dd>
+                      ) : (
+                        <dd className="mt-1.5 font-medium text-[#111827] dark:text-[#F3F4F6] break-words">
+                          {aboutSettings.affiliationShort}
                         </dd>
                       )}
                     </div>
                   )}
 
                   {hasOrganization && (
-                    <div className="py-3 first:pt-0">
-                      <dt className="font-medium text-[#6B7280] dark:text-[#9CA3AF]">
+                    <div className="py-3.5 first:pt-0">
+                      <dt className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#6B7280] dark:text-[#9CA3AF]">
                         Organization
                       </dt>
                       {aboutSettings.organizationName.trim() && (
-                        <dd className="mt-1 font-semibold text-[#111827] dark:text-[#F3F4F6] break-words">
+                        <dd className="mt-1.5 font-semibold text-[#111827] dark:text-[#F3F4F6] break-words">
                           {aboutSettings.organizationName}
                         </dd>
                       )}
                       {aboutSettings.organizationDetail.trim() && (
-                        <dd className="mt-0.5 text-[#4B5563] dark:text-[#9CA3AF] break-words">
+                        <dd className="mt-0.5 leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
                           {aboutSettings.organizationDetail}
                         </dd>
                       )}
@@ -230,17 +231,17 @@ export function AboutView({
                   )}
 
                   {hasPhdTarget && (
-                    <div className="py-3 first:pt-0">
-                      <dt className="font-medium text-[#6B7280] dark:text-[#9CA3AF]">
+                    <div className="py-3.5 first:pt-0">
+                      <dt className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#6B7280] dark:text-[#9CA3AF]">
                         Graduate Research Target
                       </dt>
                       {aboutSettings.phdTargetTitle.trim() && (
-                        <dd className="mt-1 font-medium text-[#0D9488] dark:text-[#2DD4BF] break-words">
+                        <dd className="mt-1.5 font-semibold text-[#0D9488] dark:text-[#2DD4BF] break-words">
                           {aboutSettings.phdTargetTitle}
                         </dd>
                       )}
                       {aboutSettings.phdTargetDetail.trim() && (
-                        <dd className="mt-0.5 text-[#4B5563] dark:text-[#9CA3AF] break-words">
+                        <dd className="mt-0.5 leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
                           {aboutSettings.phdTargetDetail}
                         </dd>
                       )}
@@ -248,11 +249,11 @@ export function AboutView({
                   )}
 
                   {hasLocation && (
-                    <div className="py-3 last:pb-0">
-                      <dt className="font-medium text-[#6B7280] dark:text-[#9CA3AF]">
+                    <div className="py-3.5 last:pb-0">
+                      <dt className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#6B7280] dark:text-[#9CA3AF]">
                         Location
                       </dt>
-                      <dd className="mt-1 text-[#111827] dark:text-[#F3F4F6] break-words">
+                      <dd className="mt-1.5 text-[#111827] dark:text-[#F3F4F6] break-words">
                         {aboutSettings.location}
                       </dd>
                     </div>
@@ -260,71 +261,82 @@ export function AboutView({
                 </dl>
               )}
 
-              {/* Dynamic Profile Links & Academic Email */}
+              {/* Verified Scholarly & Engineering Links */}
               {(visibleProfileLinks.length > 0 || contactSettings.academicEmail) && (
-                <div className="mt-5 border-t border-[#E5E7EB] dark:border-[#262D38] pt-5 space-y-2.5 text-xs font-medium">
-                  {visibleProfileLinks.map((link) => (
-                    <a
-                      key={link.id || `${link.label}-${link.url}`}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-2 text-[#111827] dark:text-[#E5E7EB] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors"
-                    >
-                      <span className="truncate">{link.label}</span>
-                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-                    </a>
-                  ))}
-                  {contactSettings.academicEmail && (
-                    <a
-                      href={`mailto:${contactSettings.academicEmail}`}
-                      className="flex items-center justify-between text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-4 pt-1"
-                    >
-                      <span className="inline-flex min-w-0 items-center gap-1.5">
-                        <Mail className="h-3.5 w-3.5 shrink-0" />
-                        <span className="break-all">{contactSettings.academicEmail}</span>
-                      </span>
-                    </a>
-                  )}
+                <div className="mt-5 border-t border-[#E5E7EB] dark:border-[#262D38] pt-5">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#6B7280] dark:text-[#9CA3AF] mb-2.5">
+                    Profiles &amp; Contact
+                  </p>
+                  <div className="divide-y divide-[#F1EFE9] dark:divide-[#1E2530] text-xs font-medium">
+                    {visibleProfileLinks.map((link) => (
+                      <a
+                        key={link.id || `${link.label}-${link.url}`}
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-2 py-2 first:pt-0 text-[#111827] dark:text-[#E5E7EB] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors"
+                      >
+                        <span className="truncate">{link.label}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
+                      </a>
+                    ))}
+                    {contactSettings.academicEmail && (
+                      <a
+                        href={`mailto:${contactSettings.academicEmail}`}
+                        className="flex items-center justify-between gap-2 pt-2.5 text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-4"
+                      >
+                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                          <Mail className="h-3.5 w-3.5 shrink-0" />
+                          <span className="font-mono text-[11px] break-all">
+                            {contactSettings.academicEmail}
+                          </span>
+                        </span>
+                      </a>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
           </div>
         </aside>
 
-        {/* Right Column: Dynamic Narrative, Custom Essay Sections, Highlights & Platforms */}
-        <div className="min-w-0 lg:col-span-8 space-y-10">
-          {/* Primary Narrative / Research Statement */}
+        {/* Right Column: Research Statement, Custom Essay Sections, Highlights & Platforms */}
+        <div className="min-w-0 lg:col-span-8 space-y-12">
+          {/* Primary Research Statement / Narrative */}
           {hasOpeningNarrative && (
-            <section className="space-y-5 text-[16px] leading-[1.82] text-[#1F2937] dark:text-[#D1D5DB]">
+            <section className="space-y-5 text-[16px] sm:text-[16.5px] leading-[1.85] text-[#1F2937] dark:text-[#D1D5DB]">
               {aboutSettings.narrativeHeading?.trim() && (
-                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#111827] dark:text-[#F9FAFB] break-words">
+                <h2 className="font-serif text-2xl sm:text-[1.95rem] font-semibold leading-[1.2] tracking-tight text-[#111827] dark:text-[#F9FAFB] break-words">
                   {aboutSettings.narrativeHeading}
                 </h2>
               )}
 
-              {visibleNarrativeParagraphs.map((paragraph, idx) => (
-                <p
-                  key={idx}
-                  className={idx === 0 ? 'editorial-dropcap break-words' : 'break-words'}
-                >
-                  {paragraph}
-                </p>
-              ))}
+              <div className="space-y-5">
+                {visibleNarrativeParagraphs.map((paragraph, idx) => (
+                  <p
+                    key={idx}
+                    className={
+                      idx === 0 ? 'editorial-dropcap break-words' : 'break-words'
+                    }
+                  >
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
 
-              <div className="pt-2 flex flex-wrap items-center gap-3">
+              <div className="pt-3 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => onNavigate({ view: 'cv' })}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#111827] dark:bg-[#0D9488] px-5 py-2 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#111827] dark:bg-[#0D9488] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#0D9488] dark:hover:bg-[#14B8A6] transition-colors"
                 >
                   <FileText className="h-3.5 w-3.5" />
-                  <span>View Full Academic CV</span>
+                  <span>View Academic CV</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate({ view: 'contact' })}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-5 py-2 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] px-5 py-2.5 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors"
                 >
                   <span>Ph.D. &amp; Research Inquiries</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -337,10 +349,10 @@ export function AboutView({
           {visibleCustomSections.map((section) => (
             <section
               key={section.id}
-              className="border-t border-[#E5E7EB] dark:border-[#262D38] pt-8 space-y-3"
+              className="border-t border-[#E5E7EB] dark:border-[#262D38] pt-9 space-y-3"
             >
               {section.heading.trim() && (
-                <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#111827] dark:text-[#F9FAFB] break-words">
+                <h2 className="font-serif text-xl sm:text-2xl font-semibold tracking-tight text-[#111827] dark:text-[#F9FAFB] break-words">
                   {section.heading}
                 </h2>
               )}
@@ -350,135 +362,143 @@ export function AboutView({
             </section>
           ))}
 
-          {/* Dynamic Highlights / Research & Team Blocks */}
-          {visibleHighlights.map((block) => {
-            const safeBlockImage = sanitizeImageUrl(block.imageUrl);
-            const cleanItems = block.items.filter((item) => item.trim().length > 0);
-            const internalRoute = parseInternalRoute(block.ctaUrl);
-            const safeExternalCta =
-              !internalRoute && block.ctaUrl ? sanitizeHref(block.ctaUrl) : null;
+          {/* Research Milestones & Team Highlights */}
+          {visibleHighlights.length > 0 && (
+            <div className="space-y-6">
+              {visibleHighlights.map((block) => {
+                const safeBlockImage = sanitizeImageUrl(block.imageUrl);
+                const cleanItems = block.items.filter((item) => item.trim().length > 0);
+                const internalRoute = parseInternalRoute(block.ctaUrl);
+                const safeExternalCta =
+                  !internalRoute && block.ctaUrl ? sanitizeHref(block.ctaUrl) : null;
 
-            return (
-              <section
-                key={block.id}
-                className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden"
-              >
-                <div
-                  className={
-                    safeBlockImage
-                      ? 'grid grid-cols-1 md:grid-cols-12 items-stretch'
-                      : 'block'
-                  }
-                >
-                  {safeBlockImage && (
-                    <div className="md:col-span-5">
-                      <EditorialMedia
-                        src={safeBlockImage}
-                        alt={block.heading || block.eyebrow || 'Research highlight'}
-                        category="Projects"
-                        aspectClass="aspect-[4/3] md:aspect-auto md:h-full"
-                        className="border-0 border-b md:border-b-0 md:border-r"
-                      />
-                    </div>
-                  )}
-
-                  <div
-                    className={`${
-                      safeBlockImage ? 'md:col-span-7' : ''
-                    } p-6 sm:p-7 flex flex-col justify-between`}
+                return (
+                  <section
+                    key={block.id}
+                    className="rounded-lg border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                   >
-                    <div>
-                      {block.eyebrow.trim() && (
-                        <p className="text-xs font-semibold text-[#D97706] dark:text-[#F59E0B] break-words">
-                          {block.eyebrow}
-                        </p>
-                      )}
-                      {block.heading.trim() && (
-                        <h3 className="mt-1.5 font-serif text-xl sm:text-2xl font-semibold text-[#111827] dark:text-[#F9FAFB] break-words">
-                          {block.heading}
-                        </h3>
-                      )}
-                      {block.description.trim() && (
-                        <p className="mt-2.5 text-sm leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
-                          {block.description}
-                        </p>
+                    <div
+                      className={
+                        safeBlockImage
+                          ? 'grid grid-cols-1 md:grid-cols-12 items-stretch'
+                          : 'border-l-[3px] border-l-[#0D9488] dark:border-l-[#2DD4BF]'
+                      }
+                    >
+                      {safeBlockImage && (
+                        <div className="md:col-span-5">
+                          <EditorialMedia
+                            src={safeBlockImage}
+                            alt={block.heading || block.eyebrow || 'Research highlight'}
+                            category="Projects"
+                            aspectClass="aspect-[4/3] md:aspect-auto md:h-full"
+                            className="border-0 border-b md:border-b-0 md:border-r"
+                          />
+                        </div>
                       )}
 
-                      {cleanItems.length > 0 && (
-                        <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs text-[#374151] dark:text-[#D1D5DB]">
-                          {cleanItems.map((item, idx) => (
-                            <li
-                              key={`${item}-${idx}`}
-                              className={
-                                idx === 0
-                                  ? 'font-semibold text-[#111827] dark:text-[#F9FAFB] break-words'
-                                  : 'break-words'
-                              }
-                            >
-                              {item}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
+                      <div
+                        className={`${
+                          safeBlockImage ? 'md:col-span-7' : ''
+                        } p-6 sm:p-8 flex flex-col justify-between`}
+                      >
+                        <div>
+                          {block.eyebrow.trim() && (
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.09em] text-[#D97706] dark:text-[#F59E0B] break-words">
+                              {block.eyebrow}
+                            </p>
+                          )}
+                          {block.heading.trim() && (
+                            <h3 className="mt-2 font-serif text-xl sm:text-2xl font-semibold tracking-tight text-[#111827] dark:text-[#F9FAFB] break-words">
+                              {block.heading}
+                            </h3>
+                          )}
+                          {block.description.trim() && (
+                            <p className="mt-3 text-sm leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
+                              {block.description}
+                            </p>
+                          )}
 
-                    {block.ctaLabel?.trim() && (internalRoute || safeExternalCta) && (
-                      <div className="mt-5 pt-4 border-t border-[#E5E7EB] dark:border-[#262D38]">
-                        {internalRoute ? (
-                          <button
-                            type="button"
-                            onClick={() => onNavigate(internalRoute)}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-4"
-                          >
-                            <span>{block.ctaLabel}</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </button>
-                        ) : (
-                          safeExternalCta && (
-                            <a
-                              href={safeExternalCta}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-4"
-                            >
-                              <span>{block.ctaLabel}</span>
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </a>
-                          )
+                          {cleanItems.length > 0 && (
+                            <ul className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5 border-t border-[#F1EFE9] dark:border-[#1E2530] pt-4 text-xs text-[#374151] dark:text-[#D1D5DB]">
+                              {cleanItems.map((item, idx) => (
+                                <li
+                                  key={`${item}-${idx}`}
+                                  className={`flex items-start gap-2 break-words ${
+                                    idx === 0
+                                      ? 'font-semibold text-[#111827] dark:text-[#F9FAFB]'
+                                      : ''
+                                  }`}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#0D9488] dark:bg-[#2DD4BF]"
+                                  />
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+
+                        {block.ctaLabel?.trim() && (internalRoute || safeExternalCta) && (
+                          <div className="mt-6 pt-4 border-t border-[#E5E7EB] dark:border-[#262D38]">
+                            {internalRoute ? (
+                              <button
+                                type="button"
+                                onClick={() => onNavigate(internalRoute)}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-4"
+                              >
+                                <span>{block.ctaLabel}</span>
+                                <ArrowRight className="h-3.5 w-3.5" />
+                              </button>
+                            ) : (
+                              safeExternalCta && (
+                                <a
+                                  href={safeExternalCta}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:underline underline-offset-4"
+                                >
+                                  <span>{block.ctaLabel}</span>
+                                  <ArrowUpRight className="h-3.5 w-3.5" />
+                                </a>
+                              )
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </div>
-                </div>
-              </section>
-            );
-          })}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          )}
 
-          {/* Dynamic Platforms Grid */}
+          {/* MukiSoft Technology Platforms Grid */}
           {visiblePlatforms.length > 0 && (
-            <section className="border-t border-[#E5E7EB] dark:border-[#262D38] pt-8">
+            <section className="border-t border-[#E5E7EB] dark:border-[#262D38] pt-9">
               {aboutSettings.platformsHeading?.trim() && (
-                <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#111827] dark:text-[#F9FAFB] break-words">
+                <h2 className="font-serif text-xl sm:text-2xl font-semibold tracking-tight text-[#111827] dark:text-[#F9FAFB] break-words">
                   {aboutSettings.platformsHeading}
                 </h2>
               )}
               {aboutSettings.platformsSubtitle?.trim() && (
-                <p className="mt-1.5 text-sm text-[#4B5563] dark:text-[#9CA3AF] break-words">
+                <p className="mt-2 text-sm text-[#4B5563] dark:text-[#9CA3AF] break-words">
                   {aboutSettings.platformsSubtitle}
                 </p>
               )}
-              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {visiblePlatforms.map((item, idx) => {
                   const safeUrl = sanitizeHref(item.url);
                   const displayDomain = extractDomainLabel(item.domain, item.url);
                   const cardContent = (
                     <>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-serif text-base font-semibold text-[#111827] dark:text-[#F9FAFB] group-hover:text-[#0D9488] dark:group-hover:text-[#2DD4BF] transition-colors break-words">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-serif text-[1.05rem] font-semibold text-[#111827] dark:text-[#F9FAFB] group-hover:text-[#0D9488] dark:group-hover:text-[#2DD4BF] transition-colors break-words">
                           {item.name}
                         </span>
                         {safeUrl && (
-                          <ArrowUpRight className="h-4 w-4 shrink-0 text-[#9CA3AF] group-hover:text-[#0D9488] dark:group-hover:text-[#2DD4BF]" />
+                          <ArrowUpRight className="h-4 w-4 mt-0.5 shrink-0 text-[#9CA3AF] group-hover:text-[#0D9488] dark:group-hover:text-[#2DD4BF] transition-colors" />
                         )}
                       </div>
                       {displayDomain && (
@@ -487,7 +507,7 @@ export function AboutView({
                         </p>
                       )}
                       {item.summary.trim() && (
-                        <p className="mt-2 text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
+                        <p className="mt-2.5 text-xs leading-relaxed text-[#4B5563] dark:text-[#9CA3AF] break-words">
                           {item.summary}
                         </p>
                       )}
@@ -501,7 +521,7 @@ export function AboutView({
                         href={safeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-5 hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors"
+                        className="group flex flex-col rounded-lg border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-5 sm:p-6 hover:border-[#0D9488] dark:hover:border-[#2DD4BF] transition-colors"
                       >
                         {cardContent}
                       </a>
@@ -511,7 +531,7 @@ export function AboutView({
                   return (
                     <div
                       key={item.id || `${item.name}-${idx}`}
-                      className="rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-5"
+                      className="flex flex-col rounded-lg border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] p-5 sm:p-6"
                     >
                       {cardContent}
                     </div>

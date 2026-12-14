@@ -30,6 +30,14 @@ function mergeSection<K extends SettingSectionKey>(
     const aboutMerged = merged as SiteSettingsBundle['about'];
 
     if (
+      raw.bengaliName === undefined &&
+      typeof raw.subtitle === 'string' &&
+      !/[\u0980-\u09FF]/.test(raw.subtitle)
+    ) {
+      aboutMerged.bengaliName = '';
+    }
+
+    if (
       raw.highlights === undefined &&
       (typeof raw.teamHeading === 'string' || typeof raw.teamDescription === 'string')
     ) {
