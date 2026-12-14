@@ -53,17 +53,32 @@ export function ArticleDetailView({
   const [linkCopied, setLinkCopied] = useState(false);
   const [bibtexCopied, setBibtexCopied] = useState(false);
 
+  const isTagCategory =
+    post.category === 'Projects' || post.category === 'Articles';
+  const parsedTags = useMemo(
+    () =>
+      isTagCategory && post.subtitle
+        ? post.subtitle
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : [],
+    [isTagCategory, post.subtitle]
+  );
+  const showBibtex = Boolean(post.bibtex) && post.category !== 'Articles';
+  const showRepo = Boolean(sanitizeHref(post.repo_url)) && post.category !== 'Articles';
+
   const tocItems = useMemo<TocItem[]>(() => {
     const items: TocItem[] = [];
     if (post.excerpt) {
       items.push({ id: 'sec-summary', label: 'Summary', level: 2 });
     }
     items.push(...extractHeadingsFromMarkdown(post.content));
-    if (post.bibtex) {
+    if (showBibtex) {
       items.push({ id: 'sec-bibtex', label: 'BibTeX Citation', level: 2 });
     }
     return items;
-  }, [post]);
+  }, [post, showBibtex]);
 
   const { prevPost, nextPost } = useMemo(() => {
     const currentIndex = allPosts.findIndex((p) => p.slug === post.slug);
@@ -258,10 +273,26 @@ export function ArticleDetailView({
                 {post.title}
               </h1>
 
-              {post.subtitle && (
-                <p className="mt-4 text-base sm:text-lg leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
-                  {post.subtitle}
-                </p>
+              {parsedTags.length > 0 ? (
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-medium text-[#6B7280] dark:text-[#9CA3AF]">
+                    {post.category === 'Projects' ? 'Stack:' : 'Topics:'}
+                  </span>
+                  {parsedTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-2 py-0.5 font-mono text-[11px] text-[#374151] dark:text-[#D1D5DB]"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                post.subtitle && (
+                  <p className="mt-4 text-base sm:text-lg leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
+                    {post.subtitle}
+                  </p>
+                )
               )}
 
               <div className="mt-5 text-xs text-[#4B5563] dark:text-[#9CA3AF]">
@@ -272,7 +303,7 @@ export function ArticleDetailView({
               </div>
 
               {/* External Resource Action Bar */}
-              {(sanitizeHref(post.external_url) || sanitizeHref(post.repo_url) || post.bibtex) && (
+              {(sanitizeHref(post.external_url) || showRepo || showBibtex) && (
                 <div className="mt-6 flex flex-wrap items-center gap-2.5 pt-1">
                   {sanitizeHref(post.external_url) && (
                     <a
@@ -287,7 +318,7 @@ export function ArticleDetailView({
                     </a>
                   )}
 
-                  {sanitizeHref(post.repo_url) && (
+                  {showRepo && (
                     <a
                       href={sanitizeHref(post.repo_url)!}
                       target="_blank"
@@ -300,7 +331,7 @@ export function ArticleDetailView({
                     </a>
                   )}
 
-                  {post.bibtex && (
+                  {showBibtex && (
                     <button
                       type="button"
                       onClick={handleCopyBibtex}
@@ -359,7 +390,7 @@ export function ArticleDetailView({
             </div>
 
             {/* BibTeX Citation Card */}
-            {post.bibtex && (
+            {showBibtex && (
               <section
                 id="sec-bibtex"
                 aria-label="BibTeX Citation"
@@ -592,7 +623,7 @@ export function ArticleDetailView({
                   <span className="font-mono">{Math.round(readProgress)}%</span>
                 </div>
 
-                {post.bibtex && (
+                {showBibtex && (
                   <div className="flex flex-col gap-2 pt-1">
                     <button
                       type="button"

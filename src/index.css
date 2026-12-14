@@ -51,12 +51,25 @@
   color: #2dd4bf;
 }
 
+/* Classic LaTeX / Overleaf Academic CV Typography */
+.latex-cv-paper {
+  font-family: "Latin Modern Roman", "Computer Modern Serif", Georgia, Cambria, "Times New Roman", Times, serif;
+  font-kerning: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.latex-cv-paper h1,
+.latex-cv-paper h2,
+.latex-cv-paper h3 {
+  font-family: "Latin Modern Roman", "Computer Modern Serif", Georgia, Cambria, "Times New Roman", Times, serif;
+}
+
 /* Smooth print styles for Academic CV */
 @media print {
   @page {
-    margin: 0.6in 0.65in;
+    margin: 0.55in 0.6in;
   }
-  header,
+  header:not(.cv-sheet-header),
   footer,
   .no-print {
     display: none !important;
@@ -74,10 +87,14 @@
     border: none !important;
     padding: 0 !important;
     background: #ffffff !important;
+    color: #111827 !important;
     box-shadow: none !important;
   }
   .cv-section {
     break-inside: avoid;
+  }
+  .cv-latex-section-heading {
+    break-after: avoid;
   }
 }
 

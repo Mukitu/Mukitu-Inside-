@@ -82,7 +82,7 @@ export function SearchModal({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search published research papers, AI systems, projects, and notes..."
+            placeholder="Search published research papers, AI systems, projects, and articles..."
             className="flex-1 bg-transparent text-sm text-[#111827] dark:text-[#F9FAFB] placeholder:text-[#9CA3AF] focus:outline-none"
           />
           <button

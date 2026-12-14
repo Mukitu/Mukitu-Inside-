@@ -19,6 +19,7 @@ import type {
   SeoPersonSettings,
 } from '../../types/content';
 import { buildPersonJsonLd } from '../PersonSchemaInjector';
+import { MediaUploadField } from './MediaUploadField';
 
 interface AdminAboutSeoTabProps {
   initialAbout: AboutSettings;
@@ -239,15 +240,15 @@ export function AdminAboutSeoTab({
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-xs font-medium text-[#374151] dark:text-[#D1D5DB]">
-              Author Portrait Image URL (used in Person Schema &amp; Knowledge Panel)
-            </label>
-            <input
-              type="url"
+            <MediaUploadField
+              label="Author Portrait Image (Google Knowledge Panel & Person Schema)"
               value={seo.imageUrl}
-              onChange={(e) => setSeo((p) => ({ ...p, imageUrl: e.target.value }))}
+              onChange={(url) => setSeo((p) => ({ ...p, imageUrl: url }))}
+              folder="avatars"
+              kind="image"
+              previewShape="avatar"
               placeholder="https://mukituinside.dev/portrait.jpg"
-              className="mt-1 h-9 w-full rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#0D1014] px-3 font-mono text-xs"
+              helperText="Upload directly to Supabase Storage or paste an HTTPS portrait URL."
             />
           </div>
           <div className="md:col-span-2">
@@ -382,29 +383,43 @@ export function AdminAboutSeoTab({
               className="mt-1 h-9 w-full rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3 text-xs"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block text-xs font-medium">Monogram</label>
-              <input
-                type="text"
-                maxLength={4}
-                value={about.monogram}
-                onChange={(e) => setAbout((p) => ({ ...p, monogram: e.target.value }))}
-                className="mt-1 h-9 w-full rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3 font-serif text-xs"
-              />
-            </div>
-            <div className="col-span-2">
-              <label className="block text-xs font-medium">
-                Avatar Image URL (optional)
-              </label>
-              <input
-                type="url"
-                value={about.avatarUrl}
-                onChange={(e) => setAbout((p) => ({ ...p, avatarUrl: e.target.value }))}
-                placeholder="https://... (fallback: monogram)"
-                className="mt-1 h-9 w-full rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3 font-mono text-xs"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-medium">Fallback Monogram</label>
+            <input
+              type="text"
+              maxLength={4}
+              value={about.monogram}
+              onChange={(e) => setAbout((p) => ({ ...p, monogram: e.target.value }))}
+              className="mt-1 h-9 w-full rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-3 font-serif text-xs"
+            />
+          </div>
+          <div className="md:col-span-2 space-y-2">
+            <MediaUploadField
+              label="About Page Profile Photo (Direct Upload or Image URL)"
+              value={about.avatarUrl}
+              onChange={(url) => {
+                setAbout((p) => ({ ...p, avatarUrl: url }));
+                if (url && !seo.imageUrl) {
+                  setSeo((prev) => ({ ...prev, imageUrl: url }));
+                }
+              }}
+              folder="avatars"
+              kind="image"
+              previewShape="avatar"
+              placeholder="https://... (leave blank to display serif monogram)"
+              helperText="Displayed on the About page sidebar card."
+            />
+            {about.avatarUrl && about.avatarUrl !== seo.imageUrl && (
+              <button
+                type="button"
+                onClick={() =>
+                  setSeo((prev) => ({ ...prev, imageUrl: about.avatarUrl }))
+                }
+                className="text-[11px] font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:underline"
+              >
+                Also use this photo as Google Knowledge Panel portrait
+              </button>
+            )}
           </div>
           <div>
             <label className="block text-xs font-medium">Short Affiliation</label>

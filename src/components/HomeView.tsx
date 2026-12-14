@@ -44,7 +44,7 @@ const FILTER_TABS: Array<PostCategory | 'All'> = [
   'Research',
   'AI & Systems',
   'Projects',
-  'Notes',
+  'Articles',
 ];
 
 function parseInternalRoute(rawUrl: string): AppRoute | null {
@@ -57,8 +57,9 @@ function parseInternalRoute(rawUrl: string): AppRoute | null {
   if (path === 'contact') return { view: 'contact' };
   if (path === 'admin') return { view: 'admin' };
   if (path.startsWith('category/')) {
-    const cat = decodeURIComponent(trimmed.slice('#/category/'.length)) as PostCategory;
-    if (['Research', 'AI & Systems', 'Projects', 'Notes'].includes(cat)) {
+    const rawCat = decodeURIComponent(trimmed.slice('#/category/'.length));
+    const cat = (rawCat === 'Notes' ? 'Articles' : rawCat) as PostCategory;
+    if (['Research', 'AI & Systems', 'Projects', 'Articles'].includes(cat)) {
       return { view: 'category', category: cat };
     }
   }
@@ -700,7 +701,7 @@ export function HomeView({
             </h2>
             <p className="mt-1.5 text-sm text-[#4B5563] dark:text-[#9CA3AF]">
               Live publication archive covering research papers, AI systems, projects, and
-              technical notes.
+              editorial articles.
             </p>
           </div>
 
@@ -818,8 +819,8 @@ export function HomeView({
               No published entries yet
             </h3>
             <p className="mt-2.5 mx-auto max-w-xl text-sm sm:text-[15px] leading-relaxed text-[#4B5563] dark:text-[#9CA3AF]">
-              No published entries yet. New research papers, projects, and notes will appear here
-              automatically in real time as they are published.
+              No published entries yet. New research papers, AI systems, projects, and articles
+              will appear here automatically in real time as they are published.
             </p>
 
             {!isConfigured && (

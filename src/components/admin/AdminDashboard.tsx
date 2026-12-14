@@ -185,7 +185,9 @@ export function AdminDashboard({
         {activeTab === 'contact_inbox' && (
           <AdminContactInboxTab
             initialSettings={settings.contact}
+            initialSeo={settings.seo_person}
             onSaved={(next) => onUpdateSettingLocal('contact', next)}
+            onSavedSeo={(nextSeo) => onUpdateSettingLocal('seo_person', nextSeo)}
             onUnreadCountChange={setUnreadCount}
           />
         )}

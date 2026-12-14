@@ -1,4 +1,4 @@
-export type PostCategory = 'Research' | 'AI & Systems' | 'Projects' | 'Notes';
+export type PostCategory = 'Research' | 'AI & Systems' | 'Projects' | 'Articles';
 
 /**
  * Mirrors the `public.posts` table in Supabase PostgreSQL.
@@ -142,6 +142,8 @@ export interface CvSkillGroup {
 }
 
 export interface CvSettings {
+  renderMode: 'structured' | 'latex';
+  latexSource: string;
   lastUpdated: string;
   fullName: string;
   bengaliName: string;

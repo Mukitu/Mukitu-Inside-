@@ -15,17 +15,26 @@ import {
 import { contactService } from '../../services/contactService';
 import { formatPostDate } from '../../services/postsService';
 import { settingsService } from '../../services/settingsService';
-import type { ContactInquiryRecord, ContactSettings } from '../../types/content';
+import type {
+  ContactInquiryRecord,
+  ContactSettings,
+  SameAsLink,
+  SeoPersonSettings,
+} from '../../types/content';
 
 interface AdminContactInboxTabProps {
   initialSettings: ContactSettings;
+  initialSeo: SeoPersonSettings;
   onSaved: (next: ContactSettings) => void;
+  onSavedSeo: (next: SeoPersonSettings) => void;
   onUnreadCountChange: (count: number) => void;
 }
 
 export function AdminContactInboxTab({
   initialSettings,
+  initialSeo,
   onSaved,
+  onSavedSeo,
   onUnreadCountChange,
 }: AdminContactInboxTabProps) {
   // Inbox state
@@ -35,8 +44,9 @@ export function AdminContactInboxTab({
   const [inboxFilter, setInboxFilter] = useState<'all' | 'unread'>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Contact settings state
+  // Contact settings + synced social/academic links state
   const [form, setForm] = useState<ContactSettings>(initialSettings);
+  const [sameAsLinks, setSameAsLinks] = useState<SameAsLink[]>(initialSeo.sameAs);
   const [newTopic, setNewTopic] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -45,6 +55,10 @@ export function AdminContactInboxTab({
   useEffect(() => {
     setForm(initialSettings);
   }, [initialSettings]);
+
+  useEffect(() => {
+    setSameAsLinks(initialSeo.sameAs);
+  }, [initialSeo]);
 
   const loadInbox = useCallback(async () => {
     setLoadingInbox(true);
@@ -111,13 +125,26 @@ export function AdminContactInboxTab({
     e.preventDefault();
     setIsSaving(true);
     setSaveError(null);
-    const res = await settingsService.saveSettingSection('contact', form);
+
+    const updatedSeo: SeoPersonSettings = {
+      ...initialSeo,
+      sameAs: sameAsLinks,
+    };
+
+    const [contactRes, seoRes] = await Promise.all([
+      settingsService.saveSettingSection('contact', form),
+      settingsService.saveSettingSection('seo_person', updatedSeo),
+    ]);
+
     setIsSaving(false);
-    if (!res.ok) {
-      setSaveError(res.error ?? 'Failed to save Contact settings.');
+    if (!contactRes.ok || !seoRes.ok) {
+      setSaveError(
+        contactRes.error || seoRes.error || 'Failed to save Contact settings.'
+      );
       return;
     }
     onSaved(form);
+    onSavedSeo(updatedSeo);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2600);
   };
@@ -508,6 +535,72 @@ export function AdminContactInboxTab({
                   <Trash2 className="h-3 w-3" />
                 </button>
               </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Social & Academic Directory Links (synced with Contact sidebar, About & Google Knowledge Panel) */}
+        <div className="space-y-2.5 border-t border-[#E5E7EB] dark:border-[#262D38] pt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label className="block text-xs font-medium text-[#111827] dark:text-[#F9FAFB]">
+                Social &amp; Academic Links
+              </label>
+              <p className="text-[11px] text-[#6B7280] dark:text-[#9CA3AF]">
+                Synced live with the Contact directory, About page, and Google Knowledge
+                Panel <code>sameAs</code> schema.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setSameAsLinks((prev) => [...prev, { label: 'Platform', url: '' }])
+              }
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:underline"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Social Link
+            </button>
+          </div>
+          <div className="space-y-2">
+            {sameAsLinks.map((link, idx) => (
+              <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  value={link.label}
+                  onChange={(e) =>
+                    setSameAsLinks((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, label: e.target.value } : item
+                      )
+                    )
+                  }
+                  placeholder="Label (e.g., LinkedIn, GitHub, SSRN)"
+                  className="sm:col-span-3 h-9 rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-2.5 text-xs font-medium"
+                />
+                <input
+                  type="url"
+                  value={link.url}
+                  onChange={(e) =>
+                    setSameAsLinks((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, url: e.target.value } : item
+                      )
+                    )
+                  }
+                  placeholder="https://..."
+                  className="sm:col-span-8 h-9 rounded border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] px-2.5 font-mono text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSameAsLinks((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                  aria-label="Remove social link"
+                  className="sm:col-span-1 inline-flex h-9 items-center justify-center rounded border border-[#E5E7EB] dark:border-[#262D38] text-[#6B7280] hover:text-red-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             ))}
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { Check, Code2, Copy } from 'lucide-react';
+import { sanitizeImageUrl } from '../utils/url';
 
 export interface MarkdownHeading {
   id: string;
@@ -10,6 +11,7 @@ export interface MarkdownHeading {
 type ParsedBlock =
   | { type: 'heading'; level: 2 | 3; text: string; id: string }
   | { type: 'paragraph'; text: string }
+  | { type: 'image'; alt: string; url: string }
   | { type: 'blockquote'; lines: string[] }
   | { type: 'list'; ordered: boolean; items: string[] }
   | { type: 'code'; language: string; code: string }
@@ -49,6 +51,18 @@ function parseMarkdown(raw: string): ParsedBlock[] {
       }
       if (i < lines.length) i++; // skip closing fence
       blocks.push({ type: 'code', language, code: codeLines.join('\n') });
+      continue;
+    }
+
+    // Standalone Markdown image: ![caption](https://...)
+    const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+    if (imgMatch) {
+      blocks.push({
+        type: 'image',
+        alt: imgMatch[1].trim(),
+        url: imgMatch[2].trim(),
+      });
+      i++;
       continue;
     }
 
@@ -133,6 +147,7 @@ function parseMarkdown(raw: string): ParsedBlock[] {
       !lines[i].trim().startsWith('```') &&
       !lines[i].trim().startsWith('#') &&
       !lines[i].trim().startsWith('>') &&
+      !/^!\[[^\]]*\]\([^)]+\)$/.test(lines[i].trim()) &&
       !/^[-*+]\s+/.test(lines[i].trim()) &&
       !/^\d+\.\s+/.test(lines[i].trim())
     ) {
@@ -289,6 +304,27 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
               >
                 {renderInline(block.text)}
               </p>
+            );
+          }
+
+          case 'image': {
+            const safeImg = sanitizeImageUrl(block.url);
+            if (!safeImg) return null;
+            return (
+              <figure key={index} className="my-8">
+                <img
+                  src={safeImg}
+                  alt={block.alt || 'Article illustration'}
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  className="w-full rounded-sm border border-[#E5E7EB] dark:border-[#262D38] object-cover"
+                />
+                {block.alt && (
+                  <figcaption className="mt-2.5 text-center text-xs text-[#6B7280] dark:text-[#9CA3AF]">
+                    {block.alt}
+                  </figcaption>
+                )}
+              </figure>
             );
           }
 

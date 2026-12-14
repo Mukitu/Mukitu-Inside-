@@ -182,8 +182,8 @@ export function EditorialMedia({
               textAnchor="middle"
               className="fill-[#6B7280] dark:fill-[#9CA3AF] font-mono text-[10px]"
             >
-              {category === 'Notes'
-                ? 'FIG. 06 — DETERMINISTIC PIPELINE ARCHITECTURE'
+              {category === 'Articles'
+                ? 'MUKITU INSIDE — EDITORIAL ARTICLE PLATE'
                 : 'ARCHIVAL RESEARCH PLATE'}
             </text>
           </svg>

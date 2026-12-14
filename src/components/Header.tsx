@@ -33,7 +33,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Research', route: { view: 'category', category: 'Research' } },
   { label: 'AI & Systems', route: { view: 'category', category: 'AI & Systems' } },
   { label: 'Projects', route: { view: 'category', category: 'Projects' } },
-  { label: 'Notes', route: { view: 'category', category: 'Notes' } },
+  { label: 'Articles', route: { view: 'category', category: 'Articles' } },
   { label: 'CV', route: { view: 'cv' } },
   { label: 'About', route: { view: 'about' } },
   { label: 'Contact', route: { view: 'contact' } },
@@ -290,5 +290,5 @@ export const CATEGORY_LABELS: PostCategory[] = [
   'Research',
   'AI & Systems',
   'Projects',
-  'Notes',
+  'Articles',
 ];

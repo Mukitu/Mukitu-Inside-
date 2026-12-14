@@ -16,11 +16,11 @@ const DEPARTMENT_DESCRIPTIONS: Record<PostCategory, string> = {
   Research:
     'Peer-oriented preprints, systematic reviews, and empirical studies on volatility-aware financial inference and AI-augmented decision systems.',
   'AI & Systems':
-    'Production architectures, quantitative pipelines, and web-scale engineering breakdowns built through MukiSoft Technology.',
+    'Custom AI models, ML architectures, quantitative pipelines, and intelligent systems built through MukiSoft Technology.',
   Projects:
-    'Flagship collaborative builds, global hackathon nominations, and applied computational prototypes led at North Bengal International University.',
-  Notes:
-    'Concise technical field notes on deterministic ML pipelines, experimental reproducibility, and systems craft under resource constraints.',
+    'Software engineering portfolio, NASA Space Apps 2026 builds, and applied computational prototypes led at North Bengal International University.',
+  Articles:
+    'Personal tech blog, practical AI engineering guides, and long-form editorial articles structured for readability and depth.',
 };
 
 export function CategoryView({

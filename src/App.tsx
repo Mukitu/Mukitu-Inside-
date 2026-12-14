@@ -32,7 +32,7 @@ const VALID_CATEGORIES: PostCategory[] = [
   'Research',
   'AI & Systems',
   'Projects',
-  'Notes',
+  'Articles',
 ];
 
 function parseInitialRoute(): AppRoute {
@@ -54,7 +54,8 @@ function parseInitialRoute(): AppRoute {
   }
 
   if (rawHash.startsWith('category/')) {
-    const cat = decodeURIComponent(rawHash.slice('category/'.length)) as PostCategory;
+    const rawCat = decodeURIComponent(rawHash.slice('category/'.length));
+    const cat = (rawCat === 'Notes' ? 'Articles' : rawCat) as PostCategory;
     if (VALID_CATEGORIES.includes(cat)) {
       return { view: 'category', category: cat };
     }

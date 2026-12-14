@@ -1,6 +1,144 @@
-import type { SiteSettingsBundle } from '../types/content';
+import type { CvSettings, SiteSettingsBundle } from '../types/content';
+import { generateLatexFromStructuredCv } from '../utils/latexCv';
 
 export const OWNER_ADMIN_EMAIL = 'mukituislamnishat@gmail.com';
+
+const DEFAULT_CV_STRUCTURED: Omit<CvSettings, 'renderMode' | 'latexSource'> = {
+  lastUpdated: 'December 2026',
+  fullName: 'Mukitu Islam Nishat',
+  bengaliName: 'মুকিতু ইসলাম নিশাত',
+  headline:
+    'B.Sc. in Computer Science & Engineering Candidate (Expected Jan 28, 2028), Bangladesh · Prospective U.S. Ph.D. Applicant (Fall 2028)',
+  location: 'Bangladesh',
+  emails: ['mukituislamnishat@gmail.com', 'contact@mukisoft.tech'],
+  websites: ['https://mukisoft.tech', 'https://mukituinside.dev'],
+  pdfUrl: '',
+  researchInterestsSummary:
+    'Applied Machine Learning · Financial AI & Volatility-Gated Inference · Scalable AI Systems · Space & Earth Data Analytics.',
+  education: [
+    {
+      id: 'edu-nbiu',
+      period: 'Expected Jan 28, 2028',
+      degree: 'B.Sc. in Computer Science and Engineering (CSE)',
+      institution: 'North Bengal International University (NBIU), Bangladesh · 27th Batch',
+      details:
+        'Undergraduate researcher focusing on machine learning systems, financial AI, and orbital data analytics. Preparing for Fall 2028 U.S. CS Ph.D. admission.',
+    },
+    {
+      id: 'edu-hsc',
+      period: '2023',
+      degree: 'Higher Secondary Certificate (HSC)',
+      institution: 'Science Division · Bangladesh',
+      details: '',
+    },
+    {
+      id: 'edu-ssc',
+      period: '2021',
+      degree: 'Secondary School Certificate (SSC)',
+      institution: 'Science Division · Bangladesh',
+      details: '',
+    },
+  ],
+  publications: [
+    {
+      id: 'pub-ssrn-7405518',
+      year: '2026',
+      title:
+        'Mitigating Transaction-Cost Degradation in Financial AI via Volatility-Gated Inference',
+      authors: 'Mukitu Islam Nishat',
+      venue: 'SSRN Electronic Journal · Abstract #7405518',
+      url: 'https://ssrn.com/abstract=7405518',
+      bibtex: `@article{nishat2026volatilitygated,
+  author  = {Nishat, Mukitu Islam},
+  title   = {Mitigating Transaction-Cost Degradation in Financial AI via Volatility-Gated Inference},
+  journal = {SSRN Electronic Journal},
+  year    = {2026},
+  note    = {Available at SSRN: https://ssrn.com/abstract=7405518},
+  url     = {https://ssrn.com/abstract=7405518}
+}`,
+    },
+    {
+      id: 'pub-ai-marketing',
+      year: '2026',
+      title:
+        'Artificial Intelligence in Digital Marketing: A Systematic Review and Strategic Framework for AI-Augmented Marketing',
+      authors: 'Mukitu Islam Nishat',
+      venue: 'Systematic Review & Strategic Framework Manuscript',
+      url: '',
+      bibtex: `@article{nishat2026aimarketing,
+  author  = {Nishat, Mukitu Islam},
+  title   = {Artificial Intelligence in Digital Marketing: A Systematic Review and Strategic Framework for AI-Augmented Marketing},
+  year    = {2026}
+}`,
+    },
+  ],
+  honors: [
+    {
+      id: 'hon-nasa-2026',
+      period: 'October 2026',
+      title: 'Global Nominee — NASA International Space Apps Challenge 2026',
+      organization: 'Team Leader, ASTEROID AVENGERS · North Bengal International University (NBIU)',
+      details:
+        'Teammates: Md Hazrat Ali, Md Forid Sheikh, Md. Tamim Iqbal, Nafisha Tabassum Supti.',
+    },
+    {
+      id: 'hon-nadb',
+      period: 'National Finalist',
+      title: 'Top 40 Finalist — National Android Development Bootcamp (NADB)',
+      organization: 'Bangladesh National Mobile Engineering Bootcamp',
+      details: '',
+    },
+    {
+      id: 'hon-buildathons',
+      period: '2026',
+      title:
+        'Participant — Ostad Presents YUNet AIgnite Buildathon 2026 & BHUMI SEBA UI/UX Design Challenge',
+      organization: 'National AI & Civic-Tech Competitions',
+      details: '',
+    },
+  ],
+  experience: [
+    {
+      id: 'exp-mukisoft',
+      period: 'Present',
+      role: 'Founder & Software Developer',
+      organization: 'MukiSoft Technology',
+      url: 'https://mukisoft.tech',
+      bullets: [
+        'MukiSoft Stock AI (stock.mukisoft.tech): Machine learning & technical analytics platform for DSE & CSE markets.',
+        'MUKI AI (ai.mukisoft.tech): Lightweight AI utilities built for student and developer workflows.',
+        'SkillProof (skillproof.top): Verified career passport platform connecting skills to evidence-backed project artifacts.',
+      ],
+    },
+    {
+      id: 'exp-bdapps',
+      period: 'Published Apps',
+      role: 'Mobile App Developer',
+      organization: 'bdapps / MyBDApps',
+      url: '',
+      bullets: [
+        'Published Quiz App BD (APP_139081) and Skill Proof on the national bdapps mobile ecosystem.',
+      ],
+    },
+  ],
+  skillGroups: [
+    {
+      id: 'sk-lang',
+      category: 'Languages',
+      skills: ['Python', 'TypeScript', 'JavaScript', 'C++20', 'PHP', 'x86 Assembly'],
+    },
+    {
+      id: 'sk-fw',
+      category: 'Frameworks & Data',
+      skills: ['React', 'Next.js', 'Node.js', 'Express.js', 'SQLite'],
+    },
+    {
+      id: 'sk-ml',
+      category: 'ML & Tooling',
+      skills: ['Google Colab', 'Kaggle', 'Git'],
+    },
+  ],
+};
 
 /**
  * Default verified site configuration for Mukitu Inside.
@@ -69,140 +207,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsBundle = {
   },
 
   cv: {
-    lastUpdated: 'December 2026',
-    fullName: 'Mukitu Islam Nishat',
-    bengaliName: 'মুকিতু ইসলাম নিশাত',
-    headline:
-      'B.Sc. in Computer Science & Engineering Candidate (Expected Jan 28, 2028), Bangladesh · Prospective U.S. Ph.D. Applicant (Fall 2028)',
-    location: 'Bangladesh',
-    emails: ['mukituislamnishat@gmail.com', 'contact@mukisoft.tech'],
-    websites: ['https://mukisoft.tech', 'https://mukituinside.dev'],
-    pdfUrl: '',
-    researchInterestsSummary:
-      'Applied Machine Learning · Financial AI & Volatility-Gated Inference · Scalable AI Systems · Space & Earth Data Analytics.',
-    education: [
-      {
-        id: 'edu-nbiu',
-        period: 'Expected Jan 28, 2028',
-        degree: 'B.Sc. in Computer Science and Engineering (CSE)',
-        institution: 'North Bengal International University (NBIU), Bangladesh · 27th Batch',
-        details:
-          'Undergraduate researcher focusing on machine learning systems, financial AI, and orbital data analytics. Preparing for Fall 2028 U.S. CS Ph.D. admission.',
-      },
-      {
-        id: 'edu-hsc',
-        period: '2023',
-        degree: 'Higher Secondary Certificate (HSC)',
-        institution: 'Science Division · Bangladesh',
-        details: '',
-      },
-      {
-        id: 'edu-ssc',
-        period: '2021',
-        degree: 'Secondary School Certificate (SSC)',
-        institution: 'Science Division · Bangladesh',
-        details: '',
-      },
-    ],
-    publications: [
-      {
-        id: 'pub-ssrn-7405518',
-        year: '2026',
-        title:
-          'Mitigating Transaction-Cost Degradation in Financial AI via Volatility-Gated Inference',
-        authors: 'Mukitu Islam Nishat',
-        venue: 'SSRN Electronic Journal · Abstract #7405518',
-        url: 'https://ssrn.com/abstract=7405518',
-        bibtex: `@article{nishat2026volatilitygated,
-  author  = {Nishat, Mukitu Islam},
-  title   = {Mitigating Transaction-Cost Degradation in Financial AI via Volatility-Gated Inference},
-  journal = {SSRN Electronic Journal},
-  year    = {2026},
-  note    = {Available at SSRN: https://ssrn.com/abstract=7405518},
-  url     = {https://ssrn.com/abstract=7405518}
-}`,
-      },
-      {
-        id: 'pub-ai-marketing',
-        year: '2026',
-        title:
-          'Artificial Intelligence in Digital Marketing: A Systematic Review and Strategic Framework for AI-Augmented Marketing',
-        authors: 'Mukitu Islam Nishat',
-        venue: 'Systematic Review & Strategic Framework Manuscript',
-        url: '',
-        bibtex: `@article{nishat2026aimarketing,
-  author  = {Nishat, Mukitu Islam},
-  title   = {Artificial Intelligence in Digital Marketing: A Systematic Review and Strategic Framework for AI-Augmented Marketing},
-  year    = {2026}
-}`,
-      },
-    ],
-    honors: [
-      {
-        id: 'hon-nasa-2026',
-        period: 'October 2026',
-        title: 'Global Nominee — NASA International Space Apps Challenge 2026',
-        organization: 'Team Leader, ASTEROID AVENGERS · North Bengal International University (NBIU)',
-        details:
-          'Teammates: Md Hazrat Ali, Md Forid Sheikh, Md. Tamim Iqbal, Nafisha Tabassum Supti.',
-      },
-      {
-        id: 'hon-nadb',
-        period: 'National Finalist',
-        title: 'Top 40 Finalist — National Android Development Bootcamp (NADB)',
-        organization: 'Bangladesh National Mobile Engineering Bootcamp',
-        details: '',
-      },
-      {
-        id: 'hon-buildathons',
-        period: '2026',
-        title:
-          'Participant — Ostad Presents YUNet AIgnite Buildathon 2026 & BHUMI SEBA UI/UX Design Challenge',
-        organization: 'National AI & Civic-Tech Competitions',
-        details: '',
-      },
-    ],
-    experience: [
-      {
-        id: 'exp-mukisoft',
-        period: 'Present',
-        role: 'Founder & Software Developer',
-        organization: 'MukiSoft Technology',
-        url: 'https://mukisoft.tech',
-        bullets: [
-          'MukiSoft Stock AI (stock.mukisoft.tech): Machine learning & technical analytics platform for DSE & CSE markets.',
-          'MUKI AI (ai.mukisoft.tech): Lightweight AI utilities built for student and developer workflows.',
-          'SkillProof (skillproof.top): Verified career passport platform connecting skills to evidence-backed project artifacts.',
-        ],
-      },
-      {
-        id: 'exp-bdapps',
-        period: 'Published Apps',
-        role: 'Mobile App Developer',
-        organization: 'bdapps / MyBDApps',
-        url: '',
-        bullets: [
-          'Published Quiz App BD (APP_139081) and Skill Proof on the national bdapps mobile ecosystem.',
-        ],
-      },
-    ],
-    skillGroups: [
-      {
-        id: 'sk-lang',
-        category: 'Languages',
-        skills: ['Python', 'TypeScript', 'JavaScript', 'C++20', 'PHP', 'x86 Assembly'],
-      },
-      {
-        id: 'sk-fw',
-        category: 'Frameworks & Data',
-        skills: ['React', 'Next.js', 'Node.js', 'Express.js', 'SQLite'],
-      },
-      {
-        id: 'sk-ml',
-        category: 'ML & Tooling',
-        skills: ['Google Colab', 'Kaggle', 'Git'],
-      },
-    ],
+    renderMode: 'structured',
+    latexSource: generateLatexFromStructuredCv(DEFAULT_CV_STRUCTURED),
+    ...DEFAULT_CV_STRUCTURED,
   },
 
   about: {

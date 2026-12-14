@@ -32,14 +32,15 @@ const VALID_CATEGORIES = new Set<PostCategory>([
   'Research',
   'AI & Systems',
   'Projects',
-  'Notes',
+  'Articles',
 ]);
 
 function normalizeCategory(value: unknown): PostCategory {
+  if (value === 'Notes') return 'Articles';
   if (typeof value === 'string' && VALID_CATEGORIES.has(value as PostCategory)) {
     return value as PostCategory;
   }
-  return 'Notes';
+  return 'Articles';
 }
 
 export function estimateReadingTime(content: string): number {

@@ -70,8 +70,8 @@ export function Footer({
                   route: { view: 'category', category: 'Projects' } as AppRoute,
                 },
                 {
-                  label: 'Notes',
-                  route: { view: 'category', category: 'Notes' } as AppRoute,
+                  label: 'Articles',
+                  route: { view: 'category', category: 'Articles' } as AppRoute,
                 },
                 { label: 'Academic CV', route: { view: 'cv' } as AppRoute },
                 { label: 'About', route: { view: 'about' } as AppRoute },
