@@ -323,6 +323,7 @@ export type AppRoute =
   | { view: 'cv' }
   | { view: 'about' }
   | { view: 'contact' }
+  | { view: 'studio' }
   | { view: 'admin' };
 
 export type LegalModalType = 'privacy' | 'terms' | 'disclaimer' | null;

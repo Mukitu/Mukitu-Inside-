@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { DEFAULT_SITE_SETTINGS, OWNER_ADMIN_EMAIL } from './data/defaultSettings';
 import { isSupabaseConfigured } from './lib/supabase';
@@ -30,6 +30,12 @@ import {
 import { AdminLoginView } from './components/admin/AdminLoginView';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 
+const DocumentStudioView = lazy(() =>
+  import('./studio/DocumentStudioView').then((mod) => ({
+    default: mod.DocumentStudioView,
+  }))
+);
+
 const VALID_CATEGORIES: PostCategory[] = [
   'Research',
   'AI & Systems',
@@ -56,6 +62,7 @@ function parseCurrentRoute(): AppRoute {
     if (rawHash === 'cv') return { view: 'cv' };
     if (rawHash === 'about') return { view: 'about' };
     if (rawHash === 'contact') return { view: 'contact' };
+    if (rawHash === 'studio') return { view: 'studio' };
     if (rawHash === 'admin') return { view: 'admin' };
 
     if (rawHash.startsWith('post/')) {
@@ -79,6 +86,7 @@ function parseCurrentRoute(): AppRoute {
   if (lowerPath === '/cv') return { view: 'cv' };
   if (lowerPath === '/about') return { view: 'about' };
   if (lowerPath === '/contact') return { view: 'contact' };
+  if (lowerPath === '/studio') return { view: 'studio' };
   if (lowerPath === '/admin') return { view: 'admin' };
 
   if (PATH_TO_CATEGORY[lowerPath]) {
@@ -317,6 +325,32 @@ export default function App() {
       })
       .slice(0, 3);
   }, [activePost, posts]);
+
+  if (route.view === 'studio') {
+    return (
+      <>
+        <PersonSchemaInjector
+          seo={siteSettings.seo_person}
+          globalSettings={siteSettings.global}
+          route={route}
+          activePost={null}
+        />
+        <Suspense
+          fallback={
+            <div className="min-h-dvh flex items-center justify-center bg-[#F5F6F8] dark:bg-[#0B0F15] text-sm text-[#475569] dark:text-[#94A3B8]">
+              Loading Document Studio...
+            </div>
+          }
+        >
+          <DocumentStudioView
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            onExit={() => navigate({ view: 'home' })}
+          />
+        </Suspense>
+      </>
+    );
+  }
 
   return (
     <div className="min-h-dvh flex flex-col max-w-full overflow-x-clip bg-[#FAF9F6] text-[#111827] dark:bg-[#0D1014] dark:text-[#F3F4F6] transition-colors duration-200">

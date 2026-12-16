@@ -1,0 +1,696 @@
+import {
+  createId,
+  summarizePage,
+  type DocumentFormat,
+  type PageSize,
+  type StudioMediaRecord,
+  type StudioPage,
+  type StudioPageSummary,
+  type StudioProject,
+  type StudioProjectBackup,
+} from './types';
+
+const DB_NAME = 'DocumentStudioLocalDB';
+const DB_VERSION = 1;
+const STORE_PROJECTS = 'projects';
+const STORE_PAGES = 'pages';
+const STORE_MEDIA = 'media';
+
+const FALLBACK_KEY = 'document_studio_fallback_v1';
+
+interface FallbackBlob {
+  projects: Record<string, StudioProject>;
+  pages: Record<string, StudioPage>;
+  media: Record<string, StudioMediaRecord>;
+}
+
+/**
+ * Pure session-only RAM store for temporary images that are never written
+ * to disk or IndexedDB and vanish automatically when cleared or on tab close.
+ */
+const sessionMediaStore = new Map<string, StudioMediaRecord>();
+
+let dbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openStudioDb(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return Promise.resolve(null);
+  }
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise((resolve) => {
+    try {
+      const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE_PROJECTS)) {
+          db.createObjectStore(STORE_PROJECTS, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(STORE_PAGES)) {
+          const pagesStore = db.createObjectStore(STORE_PAGES, { keyPath: 'id' });
+          pagesStore.createIndex('by_project', 'projectId', { unique: false });
+        }
+        if (!db.objectStoreNames.contains(STORE_MEDIA)) {
+          const mediaStore = db.createObjectStore(STORE_MEDIA, { keyPath: 'id' });
+          mediaStore.createIndex('by_project', 'projectId', { unique: false });
+        }
+      };
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+
+  return dbPromise;
+}
+
+function readFallback(): FallbackBlob {
+  try {
+    const raw = window.localStorage.getItem(FALLBACK_KEY);
+    if (!raw) return { projects: {}, pages: {}, media: {} };
+    const parsed = JSON.parse(raw) as Partial<FallbackBlob>;
+    return {
+      projects: parsed.projects ?? {},
+      pages: parsed.pages ?? {},
+      media: parsed.media ?? {},
+    };
+  } catch {
+    return { projects: {}, pages: {}, media: {} };
+  }
+}
+
+function writeFallback(data: FallbackBlob): void {
+  try {
+    window.localStorage.setItem(FALLBACK_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore quota errors in fallback mode
+  }
+}
+
+function reqToPromise<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function txDone(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+export function createStarterManuscript(
+  format: DocumentFormat = 'thesis',
+  pageSize: PageSize = 'A4'
+): { project: StudioProject; pages: StudioPage[] } {
+  const now = new Date().toISOString();
+  const projectId = createId('proj');
+  const titlePageId = createId('page');
+  const abstractPageId = createId('page');
+  const chapter1Id = createId('page');
+
+  const isThesis = format === 'thesis';
+
+  const pages: StudioPage[] = [
+    {
+      id: titlePageId,
+      projectId,
+      kind: 'title',
+      chapterLabel: 'Front Matter',
+      title: isThesis ? 'Title Page' : 'Document Cover',
+      content: isThesis
+        ? 'A thesis submitted in partial fulfillment of the requirements for the degree.\n\nEdit document metadata in Settings to update the cover title, author, institution, department, and advisor.'
+        : 'Prepared for academic submission and archival distribution.\n\nEdit document metadata in Settings to customize the header block.',
+      figures: [],
+      updatedAt: now,
+    },
+    {
+      id: abstractPageId,
+      projectId,
+      kind: 'abstract',
+      chapterLabel: 'Front Matter',
+      title: 'Abstract',
+      content:
+        'This manuscript demonstrates a structured, multi-chapter academic document workflow built for long-form writing up to 500+ pages. All drafts are saved automatically in your browser storage so you can write incrementally across multiple days.\n\n### Key Capabilities\n\n- **Mathematical Notation:** Inline equations such as $E = mc^2$ and $\\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}$, as well as display formulas.\n- **Multi-Page Architecture:** Organize front matter, chapters, sections, and appendices while keeping navigation fast.\n- **Clean Exports:** Export individual pages as high-resolution PNG or PDF, merge the full manuscript into a unified PDF, or download structured LaTeX (`.tex`) source.',
+      figures: [],
+      updatedAt: now,
+    },
+    {
+      id: chapter1Id,
+      projectId,
+      kind: isThesis ? 'chapter' : 'section',
+      chapterLabel: isThesis ? 'Chapter 1' : 'Section 1',
+      title: 'Introduction & Mathematical Formulation',
+      content:
+        'Long-form academic writing benefits from separating manuscript structure from typesetting details. Each page in this workspace is stored independently in local browser storage so edits save in milliseconds.\n\n## 1.1 Problem Statement\n\nConsider a stochastic process $\\{X_t\\}_{t \\ge 0}$ observed over discrete intervals $t = 1, 2, \\dots, T$. We estimate the regularized objective:\n\n$$\\mathcal{L}(\\theta) = \\frac{1}{N} \\sum_{i=1}^{N} \\ell\\big(f_\\theta(x_i), y_i\\big) + \\lambda \\|\\theta\\|_2^2$$\n\nwhere $\\lambda > 0$ controls weight decay and $f_\\theta: \\mathbb{R}^d \\to \\mathbb{R}^k$ denotes the parametric predictor.\n\n## 1.2 Analytical Notes\n\n> Tip: Use the toolbar above the editor to insert headings, equations, lists, or temporary local figures from your device.\n\n1. Draft one or several pages at your own pace.\n2. Close the browser safely—your work remains stored locally on this device.\n3. Export single pages or merge your complete document whenever ready.',
+      figures: [],
+      updatedAt: now,
+    },
+  ];
+
+  const project: StudioProject = {
+    id: projectId,
+    title: isThesis
+      ? 'Adaptive Statistical Methods for Structured High-Dimensional Systems'
+      : 'Technical Research Report & Analytical Monograph',
+    subtitle: isThesis
+      ? 'A Monograph & Empirical Study'
+      : 'Structured Academic Paper',
+    author: 'Author Name',
+    institution: 'Department & University Name',
+    department: 'Department of Computer Science',
+    advisor: 'Advisor Name, Ph.D.',
+    dateLabel: new Date().toLocaleDateString('en-US', {
+      month: 'long',
+      year: 'numeric',
+    }),
+    keywords: 'Machine Learning, Statistical Inference, Optimization',
+    format,
+    pageSize,
+    fontSizePt: 11,
+    lineSpacing: isThesis ? 'onehalf' : 'single',
+    showRunningHeader: true,
+    showPageNumbers: true,
+    pageOrder: pages.map((p) => p.id),
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  return { project, pages };
+}
+
+export const studioStorage = {
+  async isIndexedDbAvailable(): Promise<boolean> {
+    const db = await openStudioDb();
+    return db !== null;
+  },
+
+  async listProjects(): Promise<StudioProject[]> {
+    const db = await openStudioDb();
+    if (!db) {
+      const fb = readFallback();
+      return Object.values(fb.projects).sort((a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt)
+      );
+    }
+
+    const tx = db.transaction(STORE_PROJECTS, 'readonly');
+    const all = (await reqToPromise(
+      tx.objectStore(STORE_PROJECTS).getAll()
+    )) as StudioProject[];
+    return all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  },
+
+  async getProject(projectId: string): Promise<StudioProject | null> {
+    const db = await openStudioDb();
+    if (!db) {
+      return readFallback().projects[projectId] ?? null;
+    }
+
+    const tx = db.transaction(STORE_PROJECTS, 'readonly');
+    const result = (await reqToPromise(
+      tx.objectStore(STORE_PROJECTS).get(projectId)
+    )) as StudioProject | undefined;
+    return result ?? null;
+  },
+
+  async saveProject(project: StudioProject): Promise<void> {
+    const db = await openStudioDb();
+    if (!db) {
+      const fb = readFallback();
+      fb.projects[project.id] = project;
+      writeFallback(fb);
+      return;
+    }
+
+    const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+    tx.objectStore(STORE_PROJECTS).put(project);
+    await txDone(tx);
+  },
+
+  async savePage(page: StudioPage): Promise<void> {
+    const db = await openStudioDb();
+    if (!db) {
+      const fb = readFallback();
+      fb.pages[page.id] = page;
+      writeFallback(fb);
+      return;
+    }
+
+    const tx = db.transaction(STORE_PAGES, 'readwrite');
+    tx.objectStore(STORE_PAGES).put(page);
+    await txDone(tx);
+  },
+
+  async savePagesBulk(pages: StudioPage[]): Promise<void> {
+    if (pages.length === 0) return;
+    const db = await openStudioDb();
+    if (!db) {
+      const fb = readFallback();
+      for (const p of pages) {
+        fb.pages[p.id] = p;
+      }
+      writeFallback(fb);
+      return;
+    }
+
+    const tx = db.transaction(STORE_PAGES, 'readwrite');
+    const store = tx.objectStore(STORE_PAGES);
+    for (const p of pages) {
+      store.put(p);
+    }
+    await txDone(tx);
+  },
+
+  async getPage(pageId: string): Promise<StudioPage | null> {
+    const db = await openStudioDb();
+    if (!db) {
+      return readFallback().pages[pageId] ?? null;
+    }
+
+    const tx = db.transaction(STORE_PAGES, 'readonly');
+    const result = (await reqToPromise(
+      tx.objectStore(STORE_PAGES).get(pageId)
+    )) as StudioPage | undefined;
+    return result ?? null;
+  },
+
+  async listProjectPages(
+    projectId: string,
+    pageOrder: string[]
+  ): Promise<StudioPage[]> {
+    const db = await openStudioDb();
+    let rawPages: StudioPage[] = [];
+
+    if (!db) {
+      rawPages = Object.values(readFallback().pages).filter(
+        (p) => p.projectId === projectId
+      );
+    } else {
+      const tx = db.transaction(STORE_PAGES, 'readonly');
+      const index = tx.objectStore(STORE_PAGES).index('by_project');
+      rawPages = (await reqToPromise(index.getAll(projectId))) as StudioPage[];
+    }
+
+    const byId = new Map(rawPages.map((p) => [p.id, p]));
+    const ordered: StudioPage[] = [];
+    for (const id of pageOrder) {
+      const found = byId.get(id);
+      if (found) {
+        ordered.push(found);
+        byId.delete(id);
+      }
+    }
+    for (const extra of byId.values()) {
+      ordered.push(extra);
+    }
+    return ordered;
+  },
+
+  async listProjectPageSummaries(
+    projectId: string,
+    pageOrder: string[]
+  ): Promise<StudioPageSummary[]> {
+    const pages = await this.listProjectPages(projectId, pageOrder);
+    return pages.map(summarizePage);
+  },
+
+  async deletePage(pageId: string): Promise<void> {
+    const db = await openStudioDb();
+    if (!db) {
+      const fb = readFallback();
+      delete fb.pages[pageId];
+      writeFallback(fb);
+      return;
+    }
+
+    const tx = db.transaction(STORE_PAGES, 'readwrite');
+    tx.objectStore(STORE_PAGES).delete(pageId);
+    await txDone(tx);
+  },
+
+  async deleteProject(projectId: string): Promise<void> {
+    for (const [id, rec] of sessionMediaStore.entries()) {
+      if (rec.projectId === projectId) sessionMediaStore.delete(id);
+    }
+
+    const db = await openStudioDb();
+    if (!db) {
+      const fb = readFallback();
+      delete fb.projects[projectId];
+      for (const [id, p] of Object.entries(fb.pages)) {
+        if (p.projectId === projectId) delete fb.pages[id];
+      }
+      for (const [id, m] of Object.entries(fb.media)) {
+        if (m.projectId === projectId) delete fb.media[id];
+      }
+      writeFallback(fb);
+      return;
+    }
+
+    const tx = db.transaction(
+      [STORE_PROJECTS, STORE_PAGES, STORE_MEDIA],
+      'readwrite'
+    );
+    tx.objectStore(STORE_PROJECTS).delete(projectId);
+
+    const pageKeys = (await reqToPromise(
+      tx.objectStore(STORE_PAGES).index('by_project').getAllKeys(projectId)
+    )) as IDBValidKey[];
+    for (const key of pageKeys) {
+      tx.objectStore(STORE_PAGES).delete(key);
+    }
+
+    const mediaKeys = (await reqToPromise(
+      tx.objectStore(STORE_MEDIA).index('by_project').getAllKeys(projectId)
+    )) as IDBValidKey[];
+    for (const key of mediaKeys) {
+      tx.objectStore(STORE_MEDIA).delete(key);
+    }
+
+    await txDone(tx);
+  },
+
+  async saveMedia(record: StudioMediaRecord, sessionOnly: boolean): Promise<void> {
+    sessionMediaStore.set(record.id, record);
+    if (sessionOnly) return;
+
+    const db = await openStudioDb();
+    if (!db) {
+      const fb = readFallback();
+      fb.media[record.id] = record;
+      writeFallback(fb);
+      return;
+    }
+
+    const tx = db.transaction(STORE_MEDIA, 'readwrite');
+    tx.objectStore(STORE_MEDIA).put(record);
+    await txDone(tx);
+  },
+
+  async getProjectMediaMap(
+    projectId: string
+  ): Promise<Record<string, StudioMediaRecord>> {
+    const result: Record<string, StudioMediaRecord> = {};
+
+    const db = await openStudioDb();
+    if (!db) {
+      for (const m of Object.values(readFallback().media)) {
+        if (m.projectId === projectId) result[m.id] = m;
+      }
+    } else {
+      const tx = db.transaction(STORE_MEDIA, 'readonly');
+      const items = (await reqToPromise(
+        tx.objectStore(STORE_MEDIA).index('by_project').getAll(projectId)
+      )) as StudioMediaRecord[];
+      for (const item of items) {
+        result[item.id] = item;
+      }
+    }
+
+    for (const rec of sessionMediaStore.values()) {
+      if (rec.projectId === projectId) {
+        result[rec.id] = rec;
+      }
+    }
+
+    return result;
+  },
+
+  async deleteMedia(mediaId: string): Promise<void> {
+    sessionMediaStore.delete(mediaId);
+    const db = await openStudioDb();
+    if (!db) {
+      const fb = readFallback();
+      delete fb.media[mediaId];
+      writeFallback(fb);
+      return;
+    }
+
+    const tx = db.transaction(STORE_MEDIA, 'readwrite');
+    tx.objectStore(STORE_MEDIA).delete(mediaId);
+    await txDone(tx);
+  },
+
+  async clearProjectMedia(projectId: string): Promise<void> {
+    for (const [id, rec] of sessionMediaStore.entries()) {
+      if (rec.projectId === projectId) {
+        sessionMediaStore.delete(id);
+      }
+    }
+
+    const db = await openStudioDb();
+    if (!db) {
+      const fb = readFallback();
+      for (const [id, m] of Object.entries(fb.media)) {
+        if (m.projectId === projectId) delete fb.media[id];
+      }
+      writeFallback(fb);
+      return;
+    }
+
+    const tx = db.transaction(STORE_MEDIA, 'readwrite');
+    const keys = (await reqToPromise(
+      tx.objectStore(STORE_MEDIA).index('by_project').getAllKeys(projectId)
+    )) as IDBValidKey[];
+    for (const key of keys) {
+      tx.objectStore(STORE_MEDIA).delete(key);
+    }
+    await txDone(tx);
+  },
+
+  async exportProjectBackup(projectId: string): Promise<StudioProjectBackup | null> {
+    const project = await this.getProject(projectId);
+    if (!project) return null;
+    const pages = await this.listProjectPages(projectId, project.pageOrder);
+    const mediaMap = await this.getProjectMediaMap(projectId);
+    return {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      project,
+      pages,
+      media: Object.values(mediaMap),
+    };
+  },
+
+  async importProjectBackup(rawJson: string): Promise<StudioProject> {
+    const parsed = JSON.parse(rawJson) as Partial<StudioProjectBackup>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      !parsed.project ||
+      !Array.isArray(parsed.pages)
+    ) {
+      throw new Error('Invalid backup file structure.');
+    }
+
+    const now = new Date().toISOString();
+    const newProjectId = createId('proj');
+    const idMap = new Map<string, string>();
+    const mediaIdMap = new Map<string, string>();
+
+    const importedMedia: StudioMediaRecord[] = [];
+    if (Array.isArray(parsed.media)) {
+      for (const m of parsed.media) {
+        if (
+          m &&
+          typeof m.dataUrl === 'string' &&
+          m.dataUrl.startsWith('data:image/')
+        ) {
+          const newMediaId = createId('img');
+          mediaIdMap.set(m.id, newMediaId);
+          importedMedia.push({
+            id: newMediaId,
+            projectId: newProjectId,
+            dataUrl: m.dataUrl,
+            mimeType: typeof m.mimeType === 'string' ? m.mimeType : 'image/jpeg',
+            fileName: typeof m.fileName === 'string' ? m.fileName : 'figure.jpg',
+            sizeBytes: typeof m.sizeBytes === 'number' ? m.sizeBytes : m.dataUrl.length,
+            createdAt: now,
+          });
+        }
+      }
+    }
+
+    const importedPages: StudioPage[] = parsed.pages.map((p, idx) => {
+      const newPageId = createId('page');
+      if (typeof p.id === 'string') idMap.set(p.id, newPageId);
+      const validKind =
+        p.kind === 'title' ||
+        p.kind === 'abstract' ||
+        p.kind === 'chapter' ||
+        p.kind === 'section' ||
+        p.kind === 'appendix'
+          ? p.kind
+          : 'section';
+
+      const remappedFigures = Array.isArray(p.figures)
+        ? p.figures
+            .filter((f) => f && mediaIdMap.has(f.mediaId))
+            .map((f) => ({
+              id: createId('fig'),
+              mediaId: mediaIdMap.get(f.mediaId)!,
+              caption: typeof f.caption === 'string' ? f.caption : '',
+              widthPercent:
+                typeof f.widthPercent === 'number'
+                  ? Math.min(100, Math.max(30, f.widthPercent))
+                  : 85,
+              sessionOnly: false,
+              fileName: typeof f.fileName === 'string' ? f.fileName : 'figure.jpg',
+              createdAt: now,
+            }))
+        : [];
+
+      return {
+        id: newPageId,
+        projectId: newProjectId,
+        kind: validKind,
+        chapterLabel:
+          typeof p.chapterLabel === 'string' ? p.chapterLabel : `Section ${idx + 1}`,
+        title: typeof p.title === 'string' ? p.title : `Page ${idx + 1}`,
+        content: typeof p.content === 'string' ? p.content : '',
+        figures: remappedFigures,
+        updatedAt: now,
+      };
+    });
+
+    const orderedPageIds: string[] = [];
+    if (Array.isArray(parsed.project.pageOrder)) {
+      for (const oldId of parsed.project.pageOrder) {
+        const mapped = idMap.get(oldId);
+        if (mapped) orderedPageIds.push(mapped);
+      }
+    }
+    for (const p of importedPages) {
+      if (!orderedPageIds.includes(p.id)) orderedPageIds.push(p.id);
+    }
+
+    const src = parsed.project;
+    const importedProject: StudioProject = {
+      id: newProjectId,
+      title: typeof src.title === 'string' && src.title.trim() ? src.title : 'Imported Manuscript',
+      subtitle: typeof src.subtitle === 'string' ? src.subtitle : '',
+      author: typeof src.author === 'string' ? src.author : 'Author Name',
+      institution: typeof src.institution === 'string' ? src.institution : '',
+      department: typeof src.department === 'string' ? src.department : '',
+      advisor: typeof src.advisor === 'string' ? src.advisor : '',
+      dateLabel: typeof src.dateLabel === 'string' ? src.dateLabel : '',
+      keywords: typeof src.keywords === 'string' ? src.keywords : '',
+      format: src.format === 'academic' ? 'academic' : 'thesis',
+      pageSize:
+        src.pageSize === 'Letter' || src.pageSize === 'Legal' ? src.pageSize : 'A4',
+      fontSizePt:
+        src.fontSizePt === 10 || src.fontSizePt === 12 ? src.fontSizePt : 11,
+      lineSpacing:
+        src.lineSpacing === 'single' || src.lineSpacing === 'double'
+          ? src.lineSpacing
+          : 'onehalf',
+      showRunningHeader: src.showRunningHeader !== false,
+      showPageNumbers: src.showPageNumbers !== false,
+      pageOrder: orderedPageIds,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await this.saveProject(importedProject);
+    await this.savePagesBulk(importedPages);
+    for (const m of importedMedia) {
+      await this.saveMedia(m, false);
+    }
+    return importedProject;
+  },
+
+  async clearAllLocalData(): Promise<void> {
+    sessionMediaStore.clear();
+    try {
+      window.localStorage.removeItem(FALLBACK_KEY);
+    } catch {
+      // Ignore
+    }
+
+    const db = await openStudioDb();
+    if (!db) return;
+
+    const tx = db.transaction(
+      [STORE_PROJECTS, STORE_PAGES, STORE_MEDIA],
+      'readwrite'
+    );
+    tx.objectStore(STORE_PROJECTS).clear();
+    tx.objectStore(STORE_PAGES).clear();
+    tx.objectStore(STORE_MEDIA).clear();
+    await txDone(tx);
+  },
+};
+
+/**
+ * Client-side local image optimization via Canvas so inserted figures stay
+ * crisp on A4/Letter/Legal pages while keeping browser IndexedDB fast.
+ */
+export async function optimizeLocalImageFile(
+  file: File,
+  maxDimension = 1600
+): Promise<{ dataUrl: string; mimeType: string; sizeBytes: number }> {
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  if (!allowed.includes(file.type)) {
+    throw new Error('Please choose a PNG, JPG, WebP, or GIF image file.');
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('Image is larger than 15 MB. Please choose a smaller file.');
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image.'));
+    reader.onload = () => {
+      const originalUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!originalUrl) {
+        reject(new Error('Could not read the selected image.'));
+        return;
+      }
+
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
+      img.onload = () => {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        const scale = Math.min(1, maxDimension / Math.max(w, h, 1));
+        const targetW = Math.max(1, Math.round(w * scale));
+        const targetH = Math.max(1, Math.round(h * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve({
+            dataUrl: originalUrl,
+            mimeType: file.type,
+            sizeBytes: file.size,
+          });
+          return;
+        }
+
+        const usePng = file.type === 'image/png' && file.size < 900 * 1024;
+        if (!usePng) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, targetW, targetH);
+        }
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        const mimeType = usePng ? 'image/png' : 'image/jpeg';
+        const dataUrl = canvas.toDataURL(mimeType, usePng ? undefined : 0.86);
+        const estimatedBytes = Math.round((dataUrl.length * 3) / 4);
+        resolve({ dataUrl, mimeType, sizeBytes: estimatedBytes });
+      };
+      img.src = originalUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}

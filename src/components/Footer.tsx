@@ -77,6 +77,7 @@ export function Footer({
                   label: 'Articles',
                   route: { view: 'category', category: 'Articles' } as AppRoute,
                 },
+                { label: 'Document Studio', route: { view: 'studio' } as AppRoute },
                 { label: 'Academic CV', route: { view: 'cv' } as AppRoute },
                 { label: 'About', route: { view: 'about' } as AppRoute },
               ].map((item) => (

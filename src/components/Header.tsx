@@ -40,6 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'AI & Systems', route: { view: 'category', category: 'AI & Systems' } },
   { label: 'Projects', route: { view: 'category', category: 'Projects' } },
   { label: 'Articles', route: { view: 'category', category: 'Articles' } },
+  { label: 'Studio', route: { view: 'studio' } },
   { label: 'CV', route: { view: 'cv' } },
   { label: 'About', route: { view: 'about' } },
   { label: 'Contact', route: { view: 'contact' } },

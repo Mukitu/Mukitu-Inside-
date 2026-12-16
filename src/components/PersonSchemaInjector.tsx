@@ -40,6 +40,8 @@ export function routeToCanonicalPath(route: AppRoute): string {
       return '/about';
     case 'contact':
       return '/contact';
+    case 'studio':
+      return '/studio';
     case 'admin':
       return '/admin';
     case 'category':
@@ -305,6 +307,10 @@ export function PersonSchemaInjector({
     } else if (route.view === 'contact') {
       pageTitle = `Contact ${personName} · ${siteTitle}`;
       pageDescription = `Academic, Fall 2028 U.S. Ph.D. supervision, research collaboration, and MukiSoft Technology inquiries for ${personName}.`;
+    } else if (route.view === 'studio') {
+      pageTitle = 'Document Studio';
+      pageDescription =
+        'Browser-local thesis, academic, and technical document studio supporting math, LaTeX, PNG, and multi-page PDF exports.';
     } else if (route.view === 'admin') {
       pageTitle = `Admin Console · ${siteTitle}`;
       pageDescription = `Protected Supervisor CMS for ${siteTitle}.`;
