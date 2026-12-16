@@ -355,11 +355,15 @@ export function parseStudioBlocks(content: string): StudioBlock[] {
 interface AcademicBodyRendererProps {
   content: string;
   isThesis: boolean;
+  twoColumn?: boolean;
+  isResearchTwoCol?: boolean;
 }
 
 export function AcademicBodyRenderer({
   content,
   isThesis,
+  twoColumn = false,
+  isResearchTwoCol = false,
 }: AcademicBodyRendererProps) {
   const blocks = parseStudioBlocks(content);
 
@@ -372,7 +376,11 @@ export function AcademicBodyRenderer({
   }
 
   return (
-    <div className="space-y-3.5 text-[#111827]">
+    <div
+      className={`${
+        twoColumn ? 'space-y-2.5' : 'space-y-3.5'
+      } text-[#111827]`}
+    >
       {blocks.map((block, idx) => {
         const key = `blk-${idx}`;
         switch (block.type) {
@@ -381,7 +389,13 @@ export function AcademicBodyRenderer({
               return (
                 <h2
                   key={key}
-                  className="pt-3 text-[1.32em] font-bold tracking-tight text-[#0F172A] border-b border-[#E5E7EB] pb-1"
+                  className={
+                    isResearchTwoCol
+                      ? 'pt-2.5 pb-0.5 text-center text-[1.04em] font-bold uppercase tracking-[0.06em] text-[#0F172A] break-after-avoid'
+                      : twoColumn
+                        ? 'pt-2 text-[1.12em] font-bold tracking-tight text-[#0F172A] border-b border-[#E5E7EB] pb-0.5 break-after-avoid'
+                        : 'pt-3 text-[1.32em] font-bold tracking-tight text-[#0F172A] border-b border-[#E5E7EB] pb-1 break-after-avoid'
+                  }
                 >
                   {renderInline(block.text, key)}
                 </h2>
@@ -391,7 +405,13 @@ export function AcademicBodyRenderer({
               return (
                 <h3
                   key={key}
-                  className="pt-2.5 text-[1.14em] font-bold text-[#0F172A]"
+                  className={
+                    isResearchTwoCol
+                      ? 'pt-1.5 text-[0.99em] font-semibold italic text-[#0F172A] break-after-avoid'
+                      : twoColumn
+                        ? 'pt-1.5 text-[1.03em] font-bold text-[#0F172A] break-after-avoid'
+                        : 'pt-2.5 text-[1.14em] font-bold text-[#0F172A] break-after-avoid'
+                  }
                 >
                   {renderInline(block.text, key)}
                 </h3>
@@ -400,7 +420,11 @@ export function AcademicBodyRenderer({
             return (
               <h4
                 key={key}
-                className="pt-1.5 text-[1.02em] font-semibold italic text-[#1E293B]"
+                className={
+                  twoColumn
+                    ? 'pt-1 text-[0.96em] font-semibold italic text-[#1E293B] break-after-avoid'
+                    : 'pt-1.5 text-[1.02em] font-semibold italic text-[#1E293B] break-after-avoid'
+                }
               >
                 {renderInline(block.text, key)}
               </h4>
@@ -408,18 +432,23 @@ export function AcademicBodyRenderer({
 
           case 'math_block':
             return (
-              <KatexFormula
+              <div
                 key={key}
-                expression={block.expression}
-                displayMode
-              />
+                className={`break-inside-avoid ${
+                  twoColumn ? 'my-2 text-[0.9em] overflow-x-auto' : 'my-3'
+                }`}
+              >
+                <KatexFormula expression={block.expression} displayMode />
+              </div>
             );
 
           case 'code_block':
             return (
               <pre
                 key={key}
-                className="my-3 overflow-x-auto rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 font-mono text-[0.82em] leading-relaxed text-[#0F172A]"
+                className={`break-inside-avoid overflow-x-auto rounded border border-[#E2E8F0] bg-[#F8FAFC] font-mono leading-relaxed text-[#0F172A] ${
+                  twoColumn ? 'my-2 p-2 text-[0.76em]' : 'my-3 p-3 text-[0.82em]'
+                }`}
               >
                 <code>{block.code}</code>
               </pre>
@@ -429,7 +458,11 @@ export function AcademicBodyRenderer({
             return (
               <blockquote
                 key={key}
-                className="my-3 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-[0.94em] italic text-[#334155]"
+                className={
+                  isResearchTwoCol
+                    ? 'my-2 border-l-2 border-[#0F172A] pl-2.5 py-0.5 text-[0.92em] leading-[1.42] text-[#1E293B] break-inside-avoid text-justify hyphens-auto'
+                    : 'my-3 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-[0.94em] italic text-[#334155] break-inside-avoid'
+                }
               >
                 {block.lines.map((line, lIdx) => (
                   <p key={`${key}-q-${lIdx}`}>{renderInline(line, `${key}-q-${lIdx}`)}</p>
@@ -439,7 +472,12 @@ export function AcademicBodyRenderer({
 
           case 'ul':
             return (
-              <ul key={key} className="list-disc pl-6 space-y-1.5">
+              <ul
+                key={key}
+                className={`list-disc break-inside-avoid ${
+                  twoColumn ? 'pl-4 space-y-1' : 'pl-6 space-y-1.5'
+                }`}
+              >
                 {block.items.map((item, iIdx) => (
                   <li key={`${key}-ul-${iIdx}`}>
                     {renderInline(item, `${key}-ul-${iIdx}`)}
@@ -450,7 +488,12 @@ export function AcademicBodyRenderer({
 
           case 'ol':
             return (
-              <ol key={key} className="list-decimal pl-6 space-y-1.5">
+              <ol
+                key={key}
+                className={`list-decimal break-inside-avoid ${
+                  twoColumn ? 'pl-4 space-y-1' : 'pl-6 space-y-1.5'
+                }`}
+              >
                 {block.items.map((item, iIdx) => (
                   <li key={`${key}-ol-${iIdx}`}>
                     {renderInline(item, `${key}-ol-${iIdx}`)}
@@ -461,14 +504,27 @@ export function AcademicBodyRenderer({
 
           case 'table':
             return (
-              <div key={key} className="my-4 overflow-x-auto">
-                <table className="w-full border-collapse text-[0.88em] tabular-nums">
+              <div
+                key={key}
+                className={`break-inside-avoid overflow-x-auto ${
+                  twoColumn ? 'my-2.5' : 'my-4'
+                }`}
+              >
+                <table
+                  className={`w-full border-collapse tabular-nums ${
+                    twoColumn ? 'text-[0.8em]' : 'text-[0.88em]'
+                  }`}
+                >
                   <thead>
                     <tr className="border-y-2 border-[#0F172A]">
                       {block.headers.map((h, hIdx) => (
                         <th
                           key={`${key}-th-${hIdx}`}
-                          className="px-2.5 py-1.5 text-left font-semibold text-[#0F172A]"
+                          className={
+                            twoColumn
+                              ? 'px-1.5 py-1 text-left font-semibold text-[#0F172A]'
+                              : 'px-2.5 py-1.5 text-left font-semibold text-[#0F172A]'
+                          }
                         >
                           {renderInline(h, `${key}-th-${hIdx}`)}
                         </th>
@@ -481,7 +537,11 @@ export function AcademicBodyRenderer({
                         {row.map((cell, cIdx) => (
                           <td
                             key={`${key}-td-${rIdx}-${cIdx}`}
-                            className="px-2.5 py-1.5 text-[#1E293B]"
+                            className={
+                              twoColumn
+                                ? 'px-1.5 py-1 text-[#1E293B]'
+                                : 'px-2.5 py-1.5 text-[#1E293B]'
+                            }
                           >
                             {renderInline(cell, `${key}-td-${rIdx}-${cIdx}`)}
                           </td>
@@ -495,7 +555,7 @@ export function AcademicBodyRenderer({
 
           case 'hr':
             return (
-              <hr key={key} className="my-4 border-t border-[#CBD5E1]" />
+              <hr key={key} className="my-3 border-t border-[#CBD5E1]" />
             );
 
           default:
@@ -503,9 +563,11 @@ export function AcademicBodyRenderer({
               <p
                 key={key}
                 className={
-                  isThesis
-                    ? 'text-justify hyphens-auto indent-6 first:indent-0'
-                    : 'text-left'
+                  twoColumn
+                    ? 'text-justify hyphens-auto indent-4 first:indent-0'
+                    : isThesis
+                      ? 'text-justify hyphens-auto indent-6 first:indent-0'
+                      : 'text-left'
                 }
               >
                 {renderInline(block.text, key)}

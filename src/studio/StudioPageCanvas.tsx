@@ -2,6 +2,7 @@ import { forwardRef } from 'react';
 import { AcademicBodyRenderer } from './mathAndMarkdown';
 import {
   PAGE_SIZE_SPECS,
+  getEffectiveColumnMode,
   type StudioMediaRecord,
   type StudioPage,
   type StudioProject,
@@ -17,9 +18,15 @@ interface StudioPageCanvasProps {
 }
 
 const LINE_HEIGHT_CLASS: Record<StudioProject['lineSpacing'], string> = {
-  single: 'leading-[1.48]',
+  single: 'leading-[1.46]',
   onehalf: 'leading-[1.72]',
   double: 'leading-[2.0]',
+};
+
+const TWO_COL_LINE_HEIGHT_CLASS: Record<StudioProject['lineSpacing'], string> = {
+  single: 'leading-[1.38]',
+  onehalf: 'leading-[1.54]',
+  double: 'leading-[1.76]',
 };
 
 const FONT_SIZE_PX: Record<StudioProject['fontSizePt'], number> = {
@@ -30,8 +37,9 @@ const FONT_SIZE_PX: Record<StudioProject['fontSizePt'], number> = {
 
 /**
  * 100% white-label academic paper sheet renderer.
- * Renders an authentic A4, US Letter, or US Legal page with zero watermarks,
- * zero site branding, crisp serif typography, KaTeX mathematics, and bounded figures.
+ * Supports Single-Column Thesis/Monograph, Single-Column Academic Report,
+ * and Two-Column Research Paper (Journal / Conference) layouts across A4,
+ * US Letter, and US Legal with zero watermarks or site branding.
  */
 export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps>(
   function StudioPageCanvas(
@@ -40,13 +48,19 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
   ) {
     const spec = PAGE_SIZE_SPECS[project.pageSize];
     const isThesis = project.format === 'thesis';
+    const isResearchPaper = project.format === 'research_two_col';
+    const isTwoColumn = getEffectiveColumnMode(project) === 'double';
     const fontSizePx = FONT_SIZE_PX[project.fontSizePt];
-    const lineHeightClass = LINE_HEIGHT_CLASS[project.lineSpacing];
+    const lineHeightClass = isTwoColumn
+      ? TWO_COL_LINE_HEIGHT_CLASS[project.lineSpacing]
+      : LINE_HEIGHT_CLASS[project.lineSpacing];
     const isTitlePage = page.kind === 'title';
 
-    const marginPaddingClass = isThesis
-      ? 'px-[76px] py-[72px]'
-      : 'px-[64px] py-[60px]';
+    const marginPaddingClass = isTwoColumn
+      ? 'px-[48px] py-[48px]'
+      : isThesis
+        ? 'px-[76px] py-[72px]'
+        : 'px-[64px] py-[60px]';
 
     const dimensionStyle =
       mode === 'print'
@@ -61,6 +75,66 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
             fontSize: `${fontSizePx}px`,
           };
 
+    const renderFigures = (insideTwoCol: boolean) => {
+      if (page.figures.length === 0) return null;
+
+      return (
+        <div className={insideTwoCol ? 'mt-4 space-y-4' : 'mt-6 space-y-5'}>
+          {page.figures.map((fig, idx) => {
+            const media = mediaMap[fig.mediaId];
+            const safeWidth = Math.min(100, Math.max(30, fig.widthPercent || 85));
+            const spanAllColumns = insideTwoCol && safeWidth >= 80;
+            const figureWidthStyle = insideTwoCol
+              ? spanAllColumns
+                ? { width: `${safeWidth}%` }
+                : { width: '100%' }
+              : { width: `${safeWidth}%` };
+
+            return (
+              <figure
+                key={fig.id}
+                className={`mx-auto flex flex-col items-center break-inside-avoid ${
+                  spanAllColumns ? 'studio-col-span-all my-3' : ''
+                }`}
+                style={figureWidthStyle}
+              >
+                {media?.dataUrl ? (
+                  <img
+                    src={media.dataUrl}
+                    alt={fig.caption || fig.fileName || `Figure ${idx + 1}`}
+                    className={`${
+                      insideTwoCol && !spanAllColumns ? 'max-h-[260px]' : 'max-h-[400px]'
+                    } w-full object-contain rounded border border-[#E2E8F0] bg-[#FFFFFF]`}
+                  />
+                ) : (
+                  <div className="flex h-32 w-full items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 text-center text-xs text-[#64748B]">
+                    Session figure unavailable (re-insert from device)
+                  </div>
+                )}
+                {fig.caption.trim() && (
+                  <figcaption
+                    className={`mt-1.5 text-center leading-snug text-[#334155] ${
+                      insideTwoCol ? 'text-[11px]' : 'text-[12px]'
+                    }`}
+                  >
+                    <span className="font-semibold text-[#0F172A]">
+                      {isResearchPaper
+                        ? `Fig. ${pageNumber}.${idx + 1}.`
+                        : `Figure ${pageNumber}.${idx + 1}:`}
+                    </span>{' '}
+                    {fig.caption}
+                  </figcaption>
+                )}
+              </figure>
+            );
+          })}
+        </div>
+      );
+    };
+
+    const showRunningHeader =
+      project.showRunningHeader && !(isTitlePage && (isThesis || isResearchPaper));
+
     return (
       <div
         ref={ref}
@@ -71,9 +145,13 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
             : 'studio-print-page'
         } ${marginPaddingClass} box-border overflow-hidden`}
       >
-        {/* Running Header (Omitted on formal Title Page) */}
-        {project.showRunningHeader && !isTitlePage && (
-          <div className="mb-6 flex items-center justify-between gap-4 border-b border-[#CBD5E1] pb-2 text-[11px] text-[#475569]">
+        {/* Running Header */}
+        {showRunningHeader && (
+          <div
+            className={`${
+              isTwoColumn ? 'mb-4 pb-1.5 text-[10px]' : 'mb-6 pb-2 text-[11px]'
+            } flex items-center justify-between gap-4 border-b border-[#CBD5E1] text-[#475569]`}
+          >
             <span className="truncate italic">
               {project.title || 'Untitled Manuscript'}
             </span>
@@ -86,8 +164,59 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
         {/* Main Page Body */}
         <div className={`flex-1 flex flex-col ${lineHeightClass}`}>
           {isTitlePage ? (
-            isThesis ? (
-              /* Formal Thesis / Monograph Cover Page */
+            isResearchPaper ? (
+              /* Two-Column Journal / Conference Paper Front Page */
+              <div className="flex flex-col flex-1">
+                <div className="mb-4 border-b border-[#0F172A] pb-4 text-center">
+                  <h1 className="mx-auto max-w-[650px] text-[22px] font-bold leading-[1.2] tracking-tight text-[#0F172A]">
+                    {project.title || 'Untitled Research Paper'}
+                  </h1>
+                  {project.subtitle.trim() && (
+                    <p className="mt-1.5 text-[13.5px] italic text-[#334155]">
+                      {project.subtitle}
+                    </p>
+                  )}
+                  <div className="mt-3 space-y-0.5 text-[12px] text-[#334155]">
+                    {project.author.trim() && (
+                      <p className="font-semibold text-[#0F172A] text-[13px]">
+                        {project.author}
+                      </p>
+                    )}
+                    {(project.department.trim() || project.institution.trim()) && (
+                      <p className="italic text-[#475569]">
+                        {[project.department.trim(), project.institution.trim()]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </p>
+                    )}
+                    {project.dateLabel.trim() && (
+                      <p className="text-[11px] text-[#64748B]">{project.dateLabel}</p>
+                    )}
+                  </div>
+                  {project.keywords.trim() && (
+                    <p className="mt-3 pt-2.5 border-t border-[#E2E8F0] text-left text-[11px] leading-snug text-[#334155]">
+                      <span className="font-semibold italic text-[#0F172A]">
+                        Index Terms—
+                      </span>
+                      {project.keywords}
+                    </p>
+                  )}
+                </div>
+
+                {page.content.trim() && (
+                  <div className={isTwoColumn ? 'studio-two-column flex-1' : 'flex-1'}>
+                    <AcademicBodyRenderer
+                      content={page.content}
+                      isThesis={false}
+                      twoColumn={isTwoColumn}
+                      isResearchTwoCol
+                    />
+                    {renderFigures(isTwoColumn)}
+                  </div>
+                )}
+              </div>
+            ) : isThesis ? (
+              /* Formal Single-Column Thesis / Monograph Cover Page */
               <div className="my-auto flex flex-col items-center text-center py-8">
                 {project.institution.trim() && (
                   <p className="text-[13px] tracking-[0.14em] uppercase text-[#334155]">
@@ -127,7 +256,8 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
 
                 {project.advisor.trim() && (
                   <p className="mt-4 text-[13px] text-[#475569]">
-                    Supervisor / Advisor: <span className="text-[#0F172A]">{project.advisor}</span>
+                    Supervisor / Advisor:{' '}
+                    <span className="text-[#0F172A]">{project.advisor}</span>
                   </p>
                 )}
 
@@ -142,20 +272,21 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                     {project.dateLabel}
                   </p>
                 )}
+                {renderFigures(false)}
               </div>
             ) : (
-              /* Clean English Academic / Report Cover Header */
-              <div className="flex flex-col">
-                <div className="border-b-2 border-[#0F172A] pb-6 text-center">
-                  <h1 className="text-[24px] font-bold leading-[1.24] text-[#0F172A]">
+              /* Clean English Academic / Report Cover Header (Respects Column Mode) */
+              <div className="flex flex-col flex-1">
+                <div className="border-b-2 border-[#0F172A] pb-5 text-center">
+                  <h1 className="text-[23px] font-bold leading-[1.24] text-[#0F172A]">
                     {project.title || 'Untitled Academic Document'}
                   </h1>
                   {project.subtitle.trim() && (
-                    <p className="mt-2 text-[15px] italic text-[#334155]">
+                    <p className="mt-2 text-[14.5px] italic text-[#334155]">
                       {project.subtitle}
                     </p>
                   )}
-                  <div className="mt-4 space-y-1 text-[13px] text-[#334155]">
+                  <div className="mt-3.5 space-y-1 text-[12.5px] text-[#334155]">
                     {project.author.trim() && (
                       <p className="font-semibold text-[#0F172A]">{project.author}</p>
                     )}
@@ -173,13 +304,18 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                 </div>
 
                 {page.content.trim() && (
-                  <div className="mt-7">
-                    <AcademicBodyRenderer content={page.content} isThesis={false} />
+                  <div className={`mt-6 ${isTwoColumn ? 'studio-two-column flex-1' : ''}`}>
+                    <AcademicBodyRenderer
+                      content={page.content}
+                      isThesis={false}
+                      twoColumn={isTwoColumn}
+                    />
+                    {renderFigures(isTwoColumn)}
                   </div>
                 )}
 
                 {project.keywords.trim() && (
-                  <p className="mt-6 border-t border-[#E2E8F0] pt-3 text-[12px] text-[#475569]">
+                  <p className="mt-5 border-t border-[#E2E8F0] pt-2.5 text-[11.5px] text-[#475569]">
                     <span className="font-semibold text-[#0F172A]">Keywords: </span>
                     {project.keywords}
                   </p>
@@ -193,26 +329,33 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                 <div
                   className={
                     page.kind === 'abstract'
-                      ? 'mb-6 text-center'
-                      : isThesis && (page.kind === 'chapter' || page.kind === 'appendix')
-                        ? 'mb-7 border-b border-[#0F172A] pb-3.5'
-                        : 'mb-5 border-b border-[#E2E8F0] pb-2.5'
+                      ? 'mb-5 text-center'
+                      : isResearchPaper
+                        ? 'mb-4 border-b border-[#E2E8F0] pb-2 text-center'
+                        : isThesis &&
+                            (page.kind === 'chapter' || page.kind === 'appendix')
+                          ? 'mb-7 border-b border-[#0F172A] pb-3.5'
+                          : 'mb-5 border-b border-[#E2E8F0] pb-2.5'
                   }
                 >
-                  {page.chapterLabel.trim() && page.kind !== 'abstract' && (
-                    <p className="text-[11px] uppercase tracking-[0.14em] text-[#475569]">
-                      {page.chapterLabel}
-                    </p>
-                  )}
+                  {page.chapterLabel.trim() &&
+                    page.kind !== 'abstract' &&
+                    !isResearchPaper && (
+                      <p className="text-[11px] uppercase tracking-[0.14em] text-[#475569]">
+                        {page.chapterLabel}
+                      </p>
+                    )}
                   {page.title.trim() && (
                     <h1
                       className={
                         page.kind === 'abstract'
-                          ? 'text-[18px] font-bold uppercase tracking-[0.08em] text-[#0F172A]'
-                          : isThesis &&
-                              (page.kind === 'chapter' || page.kind === 'appendix')
-                            ? 'mt-1 text-[23px] font-bold leading-tight text-[#0F172A]'
-                            : 'mt-0.5 text-[19px] font-bold leading-snug text-[#0F172A]'
+                          ? 'text-[17px] font-bold uppercase tracking-[0.08em] text-[#0F172A]'
+                          : isResearchPaper
+                            ? 'text-[14px] font-bold uppercase tracking-[0.08em] text-[#0F172A]'
+                            : isThesis &&
+                                (page.kind === 'chapter' || page.kind === 'appendix')
+                              ? 'mt-1 text-[23px] font-bold leading-tight text-[#0F172A]'
+                              : 'mt-0.5 text-[19px] font-bold leading-snug text-[#0F172A]'
                       }
                     >
                       {page.title}
@@ -221,58 +364,46 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                 </div>
               )}
 
-              <AcademicBodyRenderer content={page.content} isThesis={isThesis} />
-
-              {page.kind === 'abstract' && project.keywords.trim() && (
-                <p className="mt-6 border-t border-[#E2E8F0] pt-3 text-[12px] text-[#334155]">
-                  <span className="font-semibold text-[#0F172A]">Keywords: </span>
-                  {project.keywords}
-                </p>
+              {page.kind === 'abstract' ? (
+                <>
+                  <AcademicBodyRenderer
+                    content={page.content}
+                    isThesis={isThesis}
+                    twoColumn={false}
+                    isResearchTwoCol={isResearchPaper}
+                  />
+                  {project.keywords.trim() && (
+                    <p className="mt-5 border-t border-[#E2E8F0] pt-3 text-[12px] text-[#334155]">
+                      <span className="font-semibold italic text-[#0F172A]">
+                        {isResearchPaper ? 'Index Terms—' : 'Keywords: '}
+                      </span>
+                      {project.keywords}
+                    </p>
+                  )}
+                  {renderFigures(false)}
+                </>
+              ) : (
+                <div className={isTwoColumn ? 'studio-two-column flex-1' : 'flex-1'}>
+                  <AcademicBodyRenderer
+                    content={page.content}
+                    isThesis={isThesis}
+                    twoColumn={isTwoColumn}
+                    isResearchTwoCol={isResearchPaper}
+                  />
+                  {renderFigures(isTwoColumn)}
+                </div>
               )}
             </>
-          )}
-
-          {/* Attached Local Figures (Bounded cleanly inside page area) */}
-          {page.figures.length > 0 && (
-            <div className="mt-6 space-y-5">
-              {page.figures.map((fig, idx) => {
-                const media = mediaMap[fig.mediaId];
-                const safeWidth = Math.min(100, Math.max(30, fig.widthPercent || 85));
-                return (
-                  <figure
-                    key={fig.id}
-                    className="mx-auto flex flex-col items-center break-inside-avoid"
-                    style={{ width: `${safeWidth}%` }}
-                  >
-                    {media?.dataUrl ? (
-                      <img
-                        src={media.dataUrl}
-                        alt={fig.caption || fig.fileName || `Figure ${idx + 1}`}
-                        className="max-h-[420px] w-full object-contain rounded border border-[#E2E8F0] bg-[#FFFFFF]"
-                      />
-                    ) : (
-                      <div className="flex h-36 w-full items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 text-center text-xs text-[#64748B]">
-                        Session figure unavailable (re-insert from device)
-                      </div>
-                    )}
-                    {fig.caption.trim() && (
-                      <figcaption className="mt-2 text-center text-[12px] leading-snug text-[#334155]">
-                        <span className="font-semibold text-[#0F172A]">
-                          Figure {pageNumber}.{idx + 1}:
-                        </span>{' '}
-                        {fig.caption}
-                      </figcaption>
-                    )}
-                  </figure>
-                );
-              })}
-            </div>
           )}
         </div>
 
         {/* Clean Page Number Footer (Zero site credits or watermarks) */}
-        {project.showPageNumbers && !isTitlePage && (
-          <div className="mt-6 pt-3 flex items-center justify-center border-t border-[#E2E8F0]/70 text-[11px] text-[#475569] tabular-nums">
+        {project.showPageNumbers && !(isTitlePage && isThesis) && (
+          <div
+            className={`${
+              isTwoColumn ? 'mt-4 pt-2 text-[10.5px]' : 'mt-6 pt-3 text-[11px]'
+            } flex items-center justify-center border-t border-[#E2E8F0]/70 text-[#475569] tabular-nums`}
+          >
             <span>
               {pageNumber} / {totalPages}
             </span>

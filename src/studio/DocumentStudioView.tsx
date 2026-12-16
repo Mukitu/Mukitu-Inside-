@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Code2,
+  Columns2,
   Copy,
   Download,
   Eye,
@@ -29,6 +30,7 @@ import {
   Plus,
   Printer,
   Quote,
+  RectangleVertical,
   Search,
   Settings2,
   Sigma,
@@ -46,10 +48,13 @@ import {
 import { generateLatexSource } from './latexExport';
 import { StudioPageCanvas } from './StudioPageCanvas';
 import {
+  FORMAT_LABELS,
   PAGE_SIZE_SPECS,
   countWords,
   createId,
+  getEffectiveColumnMode,
   summarizePage,
+  type ColumnMode,
   type DocumentFormat,
   type LineSpacingMode,
   type PageSize,
@@ -342,6 +347,31 @@ export function DocumentStudioView({
     [activeProject]
   );
 
+  const handleChangeFormat = useCallback(
+    async (nextFormat: DocumentFormat) => {
+      const nextColumnMode: ColumnMode =
+        nextFormat === 'research_two_col' ? 'double' : 'single';
+      await updateProjectMeta({
+        format: nextFormat,
+        columnMode: nextColumnMode,
+      });
+      showToast(`Switched to ${FORMAT_LABELS[nextFormat]}`);
+    },
+    [updateProjectMeta, showToast]
+  );
+
+  const handleChangeColumnMode = useCallback(
+    async (nextColumnMode: ColumnMode) => {
+      await updateProjectMeta({ columnMode: nextColumnMode });
+      showToast(
+        nextColumnMode === 'double'
+          ? 'Two-column layout enabled'
+          : 'Single-column layout enabled'
+      );
+    },
+    [updateProjectMeta, showToast]
+  );
+
   const handleAddPages = useCallback(
     async (count: number) => {
       if (!activeProject) return;
@@ -350,6 +380,7 @@ export function DocumentStudioView({
       const now = new Date().toISOString();
       const startNum = pageSummaries.length + 1;
       const isThesis = activeProject.format === 'thesis';
+      const isResearchPaper = activeProject.format === 'research_two_col';
       const newPages: StudioPage[] = [];
 
       for (let i = 0; i < count; i++) {
@@ -358,8 +389,12 @@ export function DocumentStudioView({
           id: createId('page'),
           projectId: activeProject.id,
           kind: isThesis ? 'chapter' : 'section',
-          chapterLabel: isThesis ? `Chapter ${num}` : `Section ${num}`,
-          title: `Page ${num}`,
+          chapterLabel: isThesis
+            ? `Chapter ${num}`
+            : isResearchPaper
+              ? `Paper Page ${num}`
+              : `Section ${num}`,
+          title: isResearchPaper ? `Section ${num}` : `Page ${num}`,
           content: '',
           figures: [],
           updatedAt: now,
@@ -983,19 +1018,57 @@ export function DocumentStudioView({
             </span>
           </div>
 
-          {/* Right: Format, Paper Size, Settings & Export Actions */}
+          {/* Right: Format, Column Mode, Paper Size, Settings & Export Actions */}
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
             <select
               aria-label="Document Format"
               value={activeProject.format}
               onChange={(e) =>
-                updateProjectMeta({ format: e.target.value as DocumentFormat })
+                handleChangeFormat(e.target.value as DocumentFormat)
               }
               className="hidden md:block h-9 rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#141B26] px-2.5 text-xs font-medium text-[#1E293B] dark:text-[#E2E8F0] focus:border-[#0D9488] focus:outline-none"
             >
               <option value="thesis">Thesis / Monograph</option>
+              <option value="research_two_col">Two-Column Research Paper</option>
               <option value="academic">Academic / Report</option>
             </select>
+
+            <div
+              role="group"
+              aria-label="Column layout mode"
+              className="hidden lg:inline-flex h-9 items-center rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#141B26] p-0.5"
+            >
+              {(
+                [
+                  { id: 'single', label: '1-Col', icon: RectangleVertical },
+                  { id: 'double', label: '2-Col', icon: Columns2 },
+                ] as const
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = getEffectiveColumnMode(activeProject) === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleChangeColumnMode(opt.id)}
+                    aria-pressed={active}
+                    title={
+                      opt.id === 'double'
+                        ? 'Two-column layout'
+                        : 'Single-column layout'
+                    }
+                    className={`inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-[#0F172A] dark:bg-[#0D9488] text-white'
+                        : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
             <select
               aria-label="Page Size"
@@ -1324,7 +1397,11 @@ export function DocumentStudioView({
                     Page {activePageIndex + 1} of {pageSummaries.length}
                   </span>
                   <span>
-                    {countWords(activePage.content)} words · {activeSpec.label} ({activeSpec.dimensionsLabel})
+                    {countWords(activePage.content)} words ·{' '}
+                    {getEffectiveColumnMode(activeProject) === 'double'
+                      ? '2-Col'
+                      : '1-Col'}{' '}
+                    · {activeSpec.label} ({activeSpec.dimensionsLabel})
                   </span>
                 </div>
 
@@ -1542,7 +1619,14 @@ export function DocumentStudioView({
                                     className="w-24 accent-[#0D9488]"
                                   />
                                 </label>
-                                <span>{fig.sessionOnly ? 'Session-only' : 'Local DB'}</span>
+                                <span>
+                                  {fig.sessionOnly ? 'Session-only' : 'Local DB'}
+                                  {getEffectiveColumnMode(activeProject) === 'double'
+                                    ? fig.widthPercent >= 80
+                                      ? ' · Spans 2 cols'
+                                      : ' · 1 col'
+                                    : ''}
+                                </span>
                               </div>
                             </div>
 
@@ -1718,12 +1802,30 @@ export function DocumentStudioView({
                     <select
                       value={activeProject.format}
                       onChange={(e) =>
-                        updateProjectMeta({ format: e.target.value as DocumentFormat })
+                        handleChangeFormat(e.target.value as DocumentFormat)
                       }
                       className="h-9 w-full rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-2.5 text-xs"
                     >
-                      <option value="thesis">Thesis / Monograph</option>
-                      <option value="academic">English Academic / Report</option>
+                      <option value="thesis">Thesis / Monograph (Single-Column)</option>
+                      <option value="research_two_col">
+                        Two-Column Research Paper (Journal / Conference)
+                      </option>
+                      <option value="academic">Academic Report (Single-Column)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[#64748B] dark:text-[#94A3B8] mb-1">
+                      Column Layout
+                    </label>
+                    <select
+                      value={getEffectiveColumnMode(activeProject)}
+                      onChange={(e) =>
+                        handleChangeColumnMode(e.target.value as ColumnMode)
+                      }
+                      className="h-9 w-full rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-2.5 text-xs"
+                    >
+                      <option value="single">Single-Column (Thesis / Book / Report)</option>
+                      <option value="double">Two-Column (Journal / Conference Paper)</option>
                     </select>
                   </div>
                   <div>
@@ -1755,12 +1857,12 @@ export function DocumentStudioView({
                       }
                       className="h-9 w-full rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-2.5 text-xs"
                     >
-                      <option value={10}>10 pt (Compact)</option>
+                      <option value={10}>10 pt (Journal / Compact)</option>
                       <option value={11}>11 pt (Standard Academic)</option>
                       <option value={12}>12 pt (Formal Thesis)</option>
                     </select>
                   </div>
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="block text-[#64748B] dark:text-[#94A3B8] mb-1">
                       Line Spacing
                     </label>
@@ -2009,7 +2111,8 @@ export function DocumentStudioView({
                           {proj.title || 'Untitled Manuscript'}
                         </p>
                         <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                          {proj.format === 'thesis' ? 'Thesis / Monograph' : 'Academic / Report'} ·{' '}
+                          {FORMAT_LABELS[proj.format] ?? 'Thesis / Monograph'} ·{' '}
+                          {getEffectiveColumnMode(proj) === 'double' ? '2-Col' : '1-Col'} ·{' '}
                           {proj.pageSize} · {proj.pageOrder.length}{' '}
                           {proj.pageOrder.length === 1 ? 'page' : 'pages'}
                         </p>
@@ -2051,8 +2154,9 @@ export function DocumentStudioView({
                     }
                     className="h-9 rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-2.5 text-xs"
                   >
-                    <option value="thesis">Thesis / Monograph</option>
-                    <option value="academic">English Academic / Report</option>
+                    <option value="thesis">Thesis / Monograph (1-Col)</option>
+                    <option value="research_two_col">Two-Column Research Paper</option>
+                    <option value="academic">Academic Report (1-Col)</option>
                   </select>
                   <select
                     value={newDocPageSize}

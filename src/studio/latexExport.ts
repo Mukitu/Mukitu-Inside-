@@ -1,5 +1,9 @@
 import { parseStudioBlocks } from './mathAndMarkdown';
-import type { StudioPage, StudioProject } from './types';
+import {
+  getEffectiveColumnMode,
+  type StudioPage,
+  type StudioProject,
+} from './types';
 
 function escapeLatexPlain(text: string): string {
   return text
@@ -45,22 +49,37 @@ function convertInlineToLatex(line: string): string {
   return out;
 }
 
-function pageContentToLatex(page: StudioPage, isThesis: boolean): string {
+/**
+ * Strips leading Roman/Arabic numbering from section headings when LaTeX's
+ * automatic section numbering already prefixes them cleanly.
+ */
+function stripRedundantRomanPrefix(heading: string): string {
+  return heading.replace(/^[IVXLCDM]+\.\s+/i, '').trim() || heading;
+}
+
+function pageContentToLatex(
+  page: StudioPage,
+  options: { isThesis: boolean; isTwoColumn: boolean; isResearchPaper: boolean }
+): string {
   const blocks = parseStudioBlocks(page.content);
   const parts: string[] = [];
 
   for (const block of blocks) {
     switch (block.type) {
       case 'heading': {
+        const headingText = options.isResearchPaper
+          ? stripRedundantRomanPrefix(block.text)
+          : block.text;
+        const isReferences = /^references$/i.test(headingText.trim());
         const cmd =
           block.level === 1
-            ? isThesis
-              ? 'section'
+            ? isReferences
+              ? 'section*'
               : 'section'
             : block.level === 2
               ? 'subsection'
               : 'subsubsection';
-        parts.push(`\\${cmd}{${convertInlineToLatex(block.text)}}`);
+        parts.push(`\\${cmd}{${convertInlineToLatex(headingText)}}`);
         break;
       }
       case 'math_block': {
@@ -77,6 +96,21 @@ function pageContentToLatex(page: StudioPage, isThesis: boolean): string {
         break;
       }
       case 'blockquote': {
+        const rawCombined = block.lines.join(' ').trim();
+        // Recognize IEEE-style "> **Abstract—**..." blockquotes as true \begin{abstract}
+        if (
+          options.isResearchPaper &&
+          /^\*\*Abstract[—:-]?\*\*/i.test(rawCombined)
+        ) {
+          const cleanedAbs = rawCombined.replace(
+            /^\*\*Abstract[—:-]?\*\*\s*/i,
+            ''
+          );
+          parts.push(
+            `\\begin{abstract}\n${convertInlineToLatex(cleanedAbs)}\n\\end{abstract}`
+          );
+          break;
+        }
         const inner = block.lines.map(convertInlineToLatex).join('\n\n');
         parts.push(`\\begin{quote}\n${inner}\n\\end{quote}`);
         break;
@@ -101,13 +135,36 @@ function pageContentToLatex(page: StudioPage, isThesis: boolean): string {
         const bodyRows = block.rows
           .map((r) => `    ${r.map(convertInlineToLatex).join(' & ')} \\\\`)
           .join('\n');
-        parts.push(
-          `\\begin{table}[htbp]\n  \\centering\n  \\begin{tabular}{${colSpec}}\n    \\toprule\n    ${headerRow} \\\\\n    \\midrule\n${bodyRows}\n    \\bottomrule\n  \\end{tabular}\n\\end{table}`
-        );
+        const wideTwoColTable =
+          options.isTwoColumn && block.headers.length >= 5;
+        const envName = wideTwoColTable ? 'table*' : 'table';
+        const tabular = [
+          `  \\begin{tabular}{${colSpec}}`,
+          '    \\toprule',
+          `    ${headerRow} \\\\`,
+          '    \\midrule',
+          bodyRows,
+          '    \\bottomrule',
+          '  \\end{tabular}',
+        ].join('\n');
+
+        if (options.isTwoColumn && !wideTwoColTable) {
+          parts.push(
+            `\\begin{${envName}}[htbp]\n  \\centering\n  \\resizebox{\\columnwidth}{!}{%\n${tabular}\n  }\n\\end{${envName}}`
+          );
+        } else {
+          parts.push(
+            `\\begin{${envName}}[htbp]\n  \\centering\n${tabular}\n\\end{${envName}}`
+          );
+        }
         break;
       }
       case 'hr': {
-        parts.push('\\noindent\\rule{\\textwidth}{0.4pt}');
+        parts.push(
+          options.isTwoColumn
+            ? '\\noindent\\rule{\\columnwidth}{0.4pt}'
+            : '\\noindent\\rule{\\textwidth}{0.4pt}'
+        );
         break;
       }
       default: {
@@ -122,8 +179,15 @@ function pageContentToLatex(page: StudioPage, isThesis: boolean): string {
     const caption = fig.caption.trim()
       ? `\n  \\caption{${convertInlineToLatex(fig.caption.trim())}}`
       : '';
+    const spanFull = options.isTwoColumn && fig.widthPercent >= 80;
+    const figEnv = spanFull ? 'figure*' : 'figure';
+    const widthUnit =
+      options.isTwoColumn && !spanFull ? '\\columnwidth' : '\\textwidth';
+    const effectiveRatio =
+      options.isTwoColumn && !spanFull ? '0.96' : ratio;
+
     parts.push(
-      `\\begin{figure}[htbp]\n  \\centering\n  % Place local image file "${safeFile}" alongside this .tex file\n  \\includegraphics[width=${ratio}\\textwidth]{${safeFile}}${caption}\n\\end{figure}`
+      `\\begin{${figEnv}}[htbp]\n  \\centering\n  % Place local image file "${safeFile}" alongside this .tex file\n  \\includegraphics[width=${effectiveRatio}${widthUnit}]{${safeFile}}${caption}\n\\end{${figEnv}}`
     );
   }
 
@@ -132,21 +196,35 @@ function pageContentToLatex(page: StudioPage, isThesis: boolean): string {
 
 /**
  * Generates a 100% white-label, clean, compilable LaTeX (.tex) manuscript
- * containing zero site names, watermarks, or third-party credits.
+ * supporting Single-Column Thesis/Monograph, Single-Column Academic Report,
+ * and Two-Column Research Paper (IEEE/Journal style) layouts with zero site
+ * names, watermarks, or third-party credits.
  */
 export function generateLatexSource(
   project: StudioProject,
   pages: StudioPage[]
 ): string {
   const isThesis = project.format === 'thesis';
+  const isResearchPaper = project.format === 'research_two_col';
+  const isTwoColumn = getEffectiveColumnMode(project) === 'double';
+
   const paperOption =
     project.pageSize === 'Letter'
       ? 'letterpaper'
       : project.pageSize === 'Legal'
         ? 'legalpaper'
         : 'a4paper';
-  const docClass = isThesis ? 'report' : 'article';
-  const margin = isThesis ? '1in' : '0.85in';
+  const docClass = isThesis && !isTwoColumn ? 'report' : 'article';
+  const classOptions = [
+    `${project.fontSizePt}pt`,
+    paperOption,
+    ...(isTwoColumn ? ['twocolumn'] : []),
+  ].join(',');
+
+  const geometrySpec = isTwoColumn
+    ? `${paperOption},top=0.75in,bottom=0.8in,left=0.68in,right=0.68in,columnsep=0.25in`
+    : `${paperOption},margin=${isThesis ? '1in' : '0.85in'}`;
+
   const spacingCmd =
     project.lineSpacing === 'double'
       ? '\\doublespacing'
@@ -154,17 +232,29 @@ export function generateLatexSource(
         ? '\\onehalfspacing'
         : '\\singlespacing';
 
-  const preamble = [
-    `\\documentclass[${project.fontSizePt}pt,${paperOption}]{${docClass}}`,
+  const preambleLines = [
+    `\\documentclass[${classOptions}]{${docClass}}`,
     '\\usepackage[utf8]{inputenc}',
     '\\usepackage[T1]{fontenc}',
     '\\usepackage{lmodern}',
-    `\\usepackage[${paperOption},margin=${margin}]{geometry}`,
+    `\\usepackage[${geometrySpec}]{geometry}`,
     '\\usepackage{amsmath,amssymb,amsthm,mathtools}',
     '\\usepackage{graphicx}',
     '\\usepackage{booktabs}',
     '\\usepackage{setspace}',
     '\\usepackage{fancyhdr}',
+    ...(isResearchPaper
+      ? [
+          '\\usepackage{titlesec}',
+          '\\usepackage{balance}',
+          '\\renewcommand{\\thesection}{\\Roman{section}}',
+          '\\renewcommand{\\thesubsection}{\\Alph{subsection}}',
+          '\\titleformat{\\section}{\\centering\\normalsize\\scshape\\bfseries}{\\thesection.}{0.5em}{}',
+          '\\titleformat{\\subsection}{\\normalsize\\itshape\\bfseries}{\\thesubsection.}{0.5em}{}',
+        ]
+      : isTwoColumn
+        ? ['\\usepackage{balance}']
+        : []),
     '\\usepackage[hidelinks]{hyperref}',
     '',
     spacingCmd,
@@ -188,24 +278,27 @@ export function generateLatexSource(
         : ''
     }}`,
     `\\author{${escapeLatexPlain(project.author)}${
-      project.institution.trim()
-        ? ` \\\\ \\small ${escapeLatexPlain(project.institution.trim())}`
-        : ''
-    }${
       project.department.trim()
         ? ` \\\\ \\small ${escapeLatexPlain(project.department.trim())}`
+        : ''
+    }${
+      project.institution.trim()
+        ? ` \\\\ \\small ${escapeLatexPlain(project.institution.trim())}`
         : ''
     }}`,
     `\\date{${escapeLatexPlain(project.dateLabel || '\\today')}}`,
     '',
     '\\begin{document}',
-  ].join('\n');
+  ];
 
+  const renderOptions = { isThesis, isTwoColumn, isResearchPaper };
   const bodySections: string[] = [];
+  let emittedTitle = false;
 
   pages.forEach((page, index) => {
     if (page.kind === 'title') {
-      if (isThesis) {
+      emittedTitle = true;
+      if (isThesis && !isTwoColumn) {
         const titleLines = [
           '\\begin{titlepage}',
           '  \\centering',
@@ -226,7 +319,7 @@ export function generateLatexSource(
             ? `  \\vspace{0.6cm}\n  {\\normalsize Advisor: ${escapeLatexPlain(project.advisor.trim())}\\par}`
             : '',
           page.content.trim()
-            ? `  \\vspace{1.6cm}\n  \\begin{minipage}{0.82\\textwidth}\\centering\\small\n  ${pageContentToLatex(page, isThesis)}\n  \\end{minipage}`
+            ? `  \\vspace{1.6cm}\n  \\begin{minipage}{0.82\\textwidth}\\centering\\small\n  ${pageContentToLatex(page, renderOptions)}\n  \\end{minipage}`
             : '',
           '  \\vfill',
           `  {\\normalsize ${escapeLatexPlain(project.dateLabel)}\\par}`,
@@ -234,43 +327,63 @@ export function generateLatexSource(
         ].filter(Boolean);
         bodySections.push(titleLines.join('\n'));
       } else {
-        const academicTop = [
+        const topLines = [
           '\\maketitle',
-          page.content.trim() ? pageContentToLatex(page, isThesis) : '',
+          project.keywords.trim()
+            ? `\\noindent\\textbf{\\textit{${
+                isResearchPaper ? 'Index Terms---' : 'Keywords: '
+              }}} ${escapeLatexPlain(project.keywords.trim())}\\par\\vspace{0.75em}`
+            : '',
+          page.content.trim() ? pageContentToLatex(page, renderOptions) : '',
         ].filter(Boolean);
-        bodySections.push(academicTop.join('\n\n'));
+        bodySections.push(topLines.join('\n\n'));
       }
       return;
     }
 
     if (page.kind === 'abstract') {
       const absBody = [
+        !emittedTitle && isTwoColumn ? '\\maketitle' : '',
         '\\begin{abstract}',
-        pageContentToLatex(page, isThesis),
+        pageContentToLatex(page, renderOptions),
         project.keywords.trim()
-          ? `\n\\noindent\\textbf{Keywords:} ${escapeLatexPlain(project.keywords.trim())}`
+          ? `\n\\noindent\\textbf{\\textit{${
+              isResearchPaper ? 'Index Terms---' : 'Keywords: '
+            }}} ${escapeLatexPlain(project.keywords.trim())}`
           : '',
         '\\end{abstract}',
-        isThesis ? '\\clearpage' : '',
+        isThesis && !isTwoColumn ? '\\clearpage' : '',
       ].filter(Boolean);
+      if (!emittedTitle && isTwoColumn) emittedTitle = true;
       bodySections.push(absBody.join('\n'));
       return;
     }
 
-    const headingPrefix =
-      page.kind === 'appendix'
-        ? '\\appendix\n'
-        : '';
-    const sectionCommand = isThesis
-      ? page.kind === 'chapter' || page.kind === 'appendix'
-        ? `\\chapter{${escapeLatexPlain(page.title || `Section ${index + 1}`)}}`
-        : `\\section{${escapeLatexPlain(page.title || `Section ${index + 1}`)}}`
-      : `\\section{${escapeLatexPlain(page.title || `Section ${index + 1}`)}}`;
+    const headingPrefix = page.kind === 'appendix' ? '\\appendix\n' : '';
+    const renderedBody = pageContentToLatex(page, renderOptions);
 
-    const renderedBody = pageContentToLatex(page, isThesis);
-    const pageBreak = index < pages.length - 1 ? '\n\\clearpage' : '';
-    bodySections.push(`${headingPrefix}${sectionCommand}\n\n${renderedBody}${pageBreak}`);
+    // For Two-Column Research Papers, if the page body already starts with its own # Section headings,
+    // avoid injecting a duplicate wrapper \section above them.
+    const bodyStartsWithHeading = /^\s*#\s+/.test(page.content);
+    const shouldEmitPageSection =
+      !(isResearchPaper && bodyStartsWithHeading) && page.title.trim().length > 0;
+
+    const sectionCommand = shouldEmitPageSection
+      ? isThesis && !isTwoColumn && (page.kind === 'chapter' || page.kind === 'appendix')
+        ? `\\chapter{${escapeLatexPlain(page.title)}}\n\n`
+        : `\\section{${escapeLatexPlain(
+            isResearchPaper ? stripRedundantRomanPrefix(page.title) : page.title
+          )}}\n\n`
+      : '';
+
+    const pageBreak =
+      !isResearchPaper && index < pages.length - 1 ? '\n\\clearpage' : '';
+    bodySections.push(`${headingPrefix}${sectionCommand}${renderedBody}${pageBreak}`);
   });
 
-  return `${preamble}\n\n${bodySections.join('\n\n')}\n\n\\end{document}\n`;
+  if (isTwoColumn) {
+    bodySections.push('\\balance');
+  }
+
+  return `${preambleLines.join('\n')}\n\n${bodySections.join('\n\n')}\n\n\\end{document}\n`;
 }

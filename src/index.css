@@ -181,6 +181,27 @@
     break-after: auto;
     page-break-after: auto;
   }
+  .studio-two-column {
+    column-count: 2 !important;
+    column-gap: 7mm !important;
+    column-fill: balance !important;
+  }
+}
+
+/* Two-Column Academic Research Paper Flow (Preview, PNG & Print PDF) */
+.studio-two-column {
+  column-count: 2;
+  column-gap: 24px;
+  column-fill: balance;
+}
+
+.studio-two-column > * {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.studio-col-span-all {
+  column-span: all;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -176,12 +176,12 @@ export function Header({
             </div>
           </div>
 
-          {/* Desktop 8-Tab Editorial Navigation Bar (>= 1024px) */}
+          {/* Desktop Editorial Navigation Bar (>= 1024px) */}
           <nav
             aria-label="Primary Editorial Sections"
-            className="hidden lg:flex items-center justify-between border-t border-[#E5E7EB] dark:border-[#262D38] py-2.5"
+            className="hidden lg:flex items-center justify-between gap-4 border-t border-[#E5E7EB] dark:border-[#262D38] py-2.5"
           >
-            <div className="flex items-center gap-7 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-5 xl:gap-6 overflow-x-auto no-scrollbar">
               {NAV_ITEMS.map((item) => {
                 const active = isNavActive(route, item.route);
                 return (

@@ -112,6 +112,64 @@ export function createStarterManuscript(
 ): { project: StudioProject; pages: StudioPage[] } {
   const now = new Date().toISOString();
   const projectId = createId('proj');
+
+  if (format === 'research_two_col') {
+    const page1Id = createId('page');
+    const page2Id = createId('page');
+
+    const pages: StudioPage[] = [
+      {
+        id: page1Id,
+        projectId,
+        kind: 'title',
+        chapterLabel: 'Paper Front & Sections I–II',
+        title: 'Title, Abstract & Introduction',
+        content:
+          '> **Abstract—**This research paper presents a two-column journal and conference manuscript template engineered for structured technical writing, mathematical notation, comparative tables, and publication-ready PDF or LaTeX export. All drafts remain stored locally in your browser.\n\n# I. INTRODUCTION\n\nModern computational systems increasingly require formal evaluation protocols that pair theoretical rigor with reproducible empirical benchmarks. Two-column academic manuscripts compress high-density exposition into balanced visual columns that improve scan speed for peer reviewers and archival readers.\n\nIn this formulation, let $\\mathcal{D} = \\{(x_i, y_i)\\}_{i=1}^{N}$ denote an observed dataset drawn i.i.d. from an unknown joint distribution $P(X, Y)$. Our objective is to identify a parameter vector $\\theta \\in \\mathbb{R}^d$ that minimizes expected empirical risk while preserving calibration under distribution shift.\n\n# II. LITERATURE REVIEW\n\nPrior literature explores three primary paradigms for structured estimation:\n\n1. **Spectral Regularization:** Constrains operator norms across hierarchical representations.\n2. **Variational Inference:** Approximates intractable posteriors via tractable surrogate families $q_\\phi(z \\mid x)$.\n3. **Adaptive Optimization:** Dynamically scales gradient updates using curvature estimates.\n\n## A. Open Analytical Gaps\n\nDespite strong asymptotic guarantees, existing formulations often degrade under small-sample regimes or non-stationary covariates. Section III introduces a unified regularized objective that addresses these limitations.',
+        figures: [],
+        updatedAt: now,
+      },
+      {
+        id: page2Id,
+        projectId,
+        kind: 'section',
+        chapterLabel: 'Sections III–V & References',
+        title: 'Methodology, Results & References',
+        content:
+          '# III. METHODOLOGY\n\nWe formulate the joint regularized optimization objective over parameters $\\theta$ and auxiliary multipliers $\\lambda > 0$ as follows:\n\n$$\\mathcal{J}(\\theta) = \\frac{1}{N}\\sum_{i=1}^{N} \\ell\\big(f_\\theta(x_i), y_i\\big) + \\lambda \\|\\theta\\|_2^2$$\n\nFor iterative updates at step $t$, the preconditioned gradient descent trajectory satisfies:\n\n$$\\theta_{t+1} = \\theta_t - \\eta_t H_t^{-1} \\nabla_\\theta \\mathcal{J}(\\theta_t)$$\n\nwhere $\\eta_t > 0$ is the cosine-annealed learning rate and $H_t$ denotes a damped diagonal curvature approximation.\n\n# IV. RESULTS AND ANALYSIS\n\nTable I summarizes comparative validation performance across three standardized benchmarks.\n\n| Method | Acc. (%) | ECE | Latency (ms) |\n| --- | --- | --- | --- |\n| Baseline SGD | 84.2 | 0.089 | 12.4 |\n| Spectral Reg. | 88.7 | 0.054 | 13.1 |\n| Proposed | **92.4** | **0.028** | **11.8** |\n\nAs shown in Table I, the proposed formulation improves classification accuracy by $+3.7\\%$ while reducing Expected Calibration Error (ECE) by nearly half.\n\n# V. CONCLUSION\n\nWe demonstrated a principled two-column analytical framework combining curvature-aware regularization with calibrated inference. Future work will extend these bounds to streaming multi-modal domains.\n\n# REFERENCES\n\n1. A. Author and B. Coauthor, "Structured Regularization in High-Dimensional Spaces," *Proc. Int. Conf. Machine Learning*, pp. 112–124, 2024.\n2. C. Researcher, "Calibrated Uncertainty Estimation for Neural Systems," *IEEE Trans. Pattern Analysis*, vol. 47, no. 2, pp. 410–425, 2025.',
+        figures: [],
+        updatedAt: now,
+      },
+    ];
+
+    const project: StudioProject = {
+      id: projectId,
+      title: 'Curvature-Aware Regularization for Calibrated High-Dimensional Inference',
+      subtitle: '',
+      author: 'First Author, Second Author',
+      institution: 'University Name, City, Country',
+      department: 'Department of Computer Science & Engineering',
+      advisor: '',
+      dateLabel: new Date().toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      }),
+      keywords: 'Machine Learning, Statistical Inference, Calibration, Regularization, Optimization',
+      format: 'research_two_col',
+      columnMode: 'double',
+      pageSize,
+      fontSizePt: 10,
+      lineSpacing: 'single',
+      showRunningHeader: true,
+      showPageNumbers: true,
+      pageOrder: pages.map((p) => p.id),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    return { project, pages };
+  }
+
   const titlePageId = createId('page');
   const abstractPageId = createId('page');
   const chapter1Id = createId('page');
@@ -173,6 +231,7 @@ export function createStarterManuscript(
     }),
     keywords: 'Machine Learning, Statistical Inference, Optimization',
     format,
+    columnMode: 'single',
     pageSize,
     fontSizePt: 11,
     lineSpacing: isThesis ? 'onehalf' : 'single',
@@ -573,6 +632,19 @@ export const studioStorage = {
     }
 
     const src = parsed.project;
+    const restoredFormat: DocumentFormat =
+      src.format === 'research_two_col'
+        ? 'research_two_col'
+        : src.format === 'academic'
+          ? 'academic'
+          : 'thesis';
+    const restoredColumnMode =
+      src.columnMode === 'single' || src.columnMode === 'double'
+        ? src.columnMode
+        : restoredFormat === 'research_two_col'
+          ? 'double'
+          : 'single';
+
     const importedProject: StudioProject = {
       id: newProjectId,
       title: typeof src.title === 'string' && src.title.trim() ? src.title : 'Imported Manuscript',
@@ -583,7 +655,8 @@ export const studioStorage = {
       advisor: typeof src.advisor === 'string' ? src.advisor : '',
       dateLabel: typeof src.dateLabel === 'string' ? src.dateLabel : '',
       keywords: typeof src.keywords === 'string' ? src.keywords : '',
-      format: src.format === 'academic' ? 'academic' : 'thesis',
+      format: restoredFormat,
+      columnMode: restoredColumnMode,
       pageSize:
         src.pageSize === 'Letter' || src.pageSize === 'Legal' ? src.pageSize : 'A4',
       fontSizePt:

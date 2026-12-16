@@ -1,4 +1,6 @@
-export type DocumentFormat = 'thesis' | 'academic';
+export type DocumentFormat = 'thesis' | 'research_two_col' | 'academic';
+
+export type ColumnMode = 'single' | 'double';
 
 export type PageSize = 'A4' | 'Letter' | 'Legal';
 
@@ -10,6 +12,12 @@ export type StudioPageKind =
   | 'appendix';
 
 export type LineSpacingMode = 'single' | 'onehalf' | 'double';
+
+export const FORMAT_LABELS: Record<DocumentFormat, string> = {
+  thesis: 'Thesis / Monograph (Single-Column)',
+  research_two_col: 'Two-Column Research Paper',
+  academic: 'Academic Report (Single-Column)',
+};
 
 export interface PageSizeSpec {
   id: PageSize;
@@ -109,6 +117,7 @@ export interface StudioProject {
   dateLabel: string;
   keywords: string;
   format: DocumentFormat;
+  columnMode?: ColumnMode;
   pageSize: PageSize;
   fontSizePt: 10 | 11 | 12;
   lineSpacing: LineSpacingMode;
@@ -117,6 +126,15 @@ export interface StudioProject {
   pageOrder: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+export function getEffectiveColumnMode(
+  project: Pick<StudioProject, 'format' | 'columnMode'>
+): ColumnMode {
+  if (project.columnMode === 'single' || project.columnMode === 'double') {
+    return project.columnMode;
+  }
+  return project.format === 'research_two_col' ? 'double' : 'single';
 }
 
 export interface StudioProjectBackup {
