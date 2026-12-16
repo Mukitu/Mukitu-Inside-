@@ -8,7 +8,6 @@ interface CategoryViewProps {
   category: PostCategory;
   posts: Post[];
   isLoading: boolean;
-  isAdminLoggedIn: boolean;
   onNavigate: (route: AppRoute) => void;
 }
 
@@ -27,7 +26,6 @@ export function CategoryView({
   category,
   posts,
   isLoading,
-  isAdminLoggedIn,
   onNavigate,
 }: CategoryViewProps) {
   const [query, setQuery] = useState('');
@@ -133,15 +131,6 @@ export function CategoryView({
                 className="inline-flex min-h-[40px] items-center rounded-full border border-[#E5E7EB] dark:border-[#262D38] px-5 py-2 text-xs font-medium text-[#111827] dark:text-[#F3F4F6] hover:border-[#0D9488]"
               >
                 Clear Search
-              </button>
-            )}
-            {isAdminLoggedIn && categoryPosts.length === 0 && (
-              <button
-                type="button"
-                onClick={() => onNavigate({ view: 'admin' })}
-                className="inline-flex min-h-[40px] items-center rounded-full border border-[#0D9488] px-5 py-2 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#0D9488]/10 transition-colors"
-              >
-                Open Admin CMS
               </button>
             )}
             <button

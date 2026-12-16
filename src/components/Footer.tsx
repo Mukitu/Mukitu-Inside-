@@ -1,4 +1,4 @@
-import { ArrowUpRight, Lock } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import type {
   AppRoute,
   ContactSettings,
@@ -13,7 +13,6 @@ interface FooterProps {
   globalSettings: GlobalSettings;
   contactSettings: ContactSettings;
   seoPerson: SeoPersonSettings;
-  isAdminLoggedIn: boolean;
   onNavigate: (route: AppRoute) => void;
   onOpenLegal: (type: LegalModalType) => void;
 }
@@ -22,7 +21,6 @@ export function Footer({
   globalSettings,
   contactSettings,
   seoPerson,
-  isAdminLoggedIn,
   onNavigate,
   onOpenLegal,
 }: FooterProps) {
@@ -166,18 +164,7 @@ export function Footer({
 
         <div className="mt-10 border-t border-[#E5E7EB] dark:border-[#262D38] pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[#6B7280] dark:text-[#9CA3AF]">
           <p>{globalSettings.copyrightText}</p>
-          <div className="flex flex-wrap items-center gap-4">
-            <span>{globalSettings.footerSubline}</span>
-            <button
-              type="button"
-              onClick={() => onNavigate({ view: 'admin' })}
-              className="inline-flex items-center gap-1 text-[#9CA3AF] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors"
-              aria-label="Open Admin CMS"
-            >
-              <Lock className="h-3 w-3" />
-              <span>{isAdminLoggedIn ? 'Admin CMS' : 'Admin'}</span>
-            </button>
-          </div>
+          <span>{globalSettings.footerSubline}</span>
         </div>
       </div>
     </footer>

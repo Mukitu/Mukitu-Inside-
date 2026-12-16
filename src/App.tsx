@@ -332,7 +332,6 @@ export default function App() {
         route={route}
         globalSettings={siteSettings.global}
         posts={posts}
-        isAdminLoggedIn={isAdminLoggedIn}
         onNavigate={navigate}
         isDark={isDark}
         onToggleTheme={toggleTheme}
@@ -352,7 +351,6 @@ export default function App() {
             isLoading={isLoading}
             isConfigured={isSupabaseConfigured}
             loadError={loadError}
-            isAdminLoggedIn={isAdminLoggedIn}
             onRetry={loadPosts}
             onNavigate={navigate}
           />
@@ -363,7 +361,6 @@ export default function App() {
             category={route.category}
             posts={posts}
             isLoading={isLoading}
-            isAdminLoggedIn={isAdminLoggedIn}
             onNavigate={navigate}
           />
         )}
@@ -461,7 +458,6 @@ export default function App() {
         globalSettings={siteSettings.global}
         contactSettings={siteSettings.contact}
         seoPerson={siteSettings.seo_person}
-        isAdminLoggedIn={isAdminLoggedIn}
         onNavigate={navigate}
         onOpenLegal={setLegalModal}
       />

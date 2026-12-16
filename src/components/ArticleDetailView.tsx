@@ -469,7 +469,8 @@ export function ArticleDetailView({
                   alt={post.title}
                   category={post.category}
                   aspectClass="aspect-[16/9]"
-                  className="rounded-sm"
+                  fit="contain"
+                  className="rounded-xl"
                   priority
                 />
               </figure>

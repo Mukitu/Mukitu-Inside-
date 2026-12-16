@@ -5,7 +5,6 @@ import {
   Menu,
   Moon,
   Search,
-  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ interface HeaderProps {
   route: AppRoute;
   globalSettings: GlobalSettings;
   posts: Post[];
-  isAdminLoggedIn: boolean;
   onNavigate: (route: AppRoute) => void;
   isDark: boolean;
   onToggleTheme: () => void;
@@ -59,7 +57,6 @@ export function Header({
   route,
   globalSettings,
   posts,
-  isAdminLoggedIn,
   onNavigate,
   isDark,
   onToggleTheme,
@@ -136,23 +133,8 @@ export function Header({
               </button>
             </div>
 
-            {/* Right: Instant Search, Theme Toggle, Optional Admin Indicator, Header CTA */}
+            {/* Right: Instant Search, Theme Toggle, Header CTA */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              {isAdminLoggedIn && (
-                <button
-                  type="button"
-                  onClick={() => handleNavClick({ view: 'admin' })}
-                  className={`hidden md:inline-flex h-10 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    route.view === 'admin'
-                      ? 'border-[#0D9488] bg-[#0D9488]/10 text-[#0D9488] dark:text-[#2DD4BF]'
-                      : 'border-[#E5E7EB] dark:border-[#262D38] bg-[#FFFFFF] dark:bg-[#141920] text-[#374151] dark:text-[#D1D5DB] hover:border-[#0D9488]'
-                  }`}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
-                  <span>Admin CMS</span>
-                </button>
-              )}
-
               <button
                 type="button"
                 onClick={onOpenSearch}
@@ -355,17 +337,6 @@ export function Header({
                   </button>
                 );
               })}
-
-              {isAdminLoggedIn && (
-                <button
-                  type="button"
-                  onClick={() => handleNavClick({ view: 'admin' })}
-                  className="flex min-h-[48px] items-center justify-between text-left text-[15px] font-medium text-[#0D9488] dark:text-[#2DD4BF]"
-                >
-                  <span>Admin CMS</span>
-                  <ShieldCheck className="h-4 w-4" />
-                </button>
-              )}
             </nav>
           </div>
 

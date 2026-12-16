@@ -9,12 +9,14 @@ interface EditorialMediaProps {
   aspectClass?: string;
   className?: string;
   priority?: boolean;
+  fit?: 'cover-top' | 'contain';
 }
 
 /**
  * Resilient editorial visual frame:
- * - Renders high-resolution generated editorial artwork when `src` is present.
- * - Uses smooth opacity fade-in on load and lazy decoding off-screen.
+ * - Renders high-resolution editorial artwork when `src` is present.
+ * - Supports `fit="contain"` for full uncropped display of any aspect ratio (1:1, 4:5, 16:9)
+ *   and `fit="cover-top"` for listing cards so top headlines and portraits are never sliced off.
  * - Falls back cleanly to an archival architectural SVG plate so there are never broken image boxes.
  */
 export function EditorialMedia({
@@ -24,6 +26,7 @@ export function EditorialMedia({
   aspectClass = 'aspect-[4/3]',
   className = '',
   priority = false,
+  fit = 'cover-top',
 }: EditorialMediaProps) {
   const safeSrc = sanitizeImageUrl(src);
   const [hasError, setHasError] = useState(false);
@@ -35,17 +38,24 @@ export function EditorialMedia({
   }, [safeSrc]);
 
   const showFallback = !safeSrc || hasError;
+  const isContainMode = fit === 'contain' && !showFallback;
 
   return (
     <div
-      className={`relative overflow-hidden bg-[#F1EFE9] dark:bg-[#161C24] border border-[#E5E7EB] dark:border-[#262D38] ${aspectClass} ${className}`}
+      className={`relative overflow-hidden border border-[#E5E7EB] dark:border-[#262D38] ${
+        isContainMode
+          ? 'bg-[#F4F3EE] dark:bg-[#131820] rounded-xl flex items-center justify-center'
+          : `bg-[#F1EFE9] dark:bg-[#161C24] ${aspectClass}`
+      } ${className}`}
     >
       {!showFallback ? (
         <>
           {!isLoaded && (
             <div
               aria-hidden="true"
-              className="absolute inset-0 animate-pulse bg-[#EAE6DC] dark:bg-[#1B222D]"
+              className={`${
+                isContainMode ? 'min-h-[260px] w-full' : 'absolute inset-0'
+              } animate-pulse bg-[#EAE6DC] dark:bg-[#1B222D]`}
             />
           )}
           <img
@@ -56,9 +66,15 @@ export function EditorialMedia({
             decoding="async"
             onLoad={() => setIsLoaded(true)}
             onError={() => setHasError(true)}
-            className={`h-full w-full object-cover transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.025] ${
-              isLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
+            className={
+              isContainMode
+                ? `w-full max-h-[640px] object-contain mx-auto rounded-xl bg-[#F4F3EE] dark:bg-[#131820] transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    isLoaded ? 'opacity-100' : 'opacity-0 absolute inset-0'
+                  }`
+                : `h-full w-full object-cover object-top transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.025] ${
+                    isLoaded ? 'opacity-100' : 'opacity-0'
+                  }`
+            }
           />
         </>
       ) : (

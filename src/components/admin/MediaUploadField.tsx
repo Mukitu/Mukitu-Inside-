@@ -164,14 +164,10 @@ export function MediaUploadField({
         </div>
       )}
 
-      {/* Live Preview */}
+      {/* Live Preview (Full Uncropped Framing) */}
       {kind === 'image' && safePreviewImage && (
-        <div className="flex items-center gap-3 rounded-md border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-2.5">
-          <div
-            className={`relative overflow-hidden rounded-sm border border-[#E5E7EB] dark:border-[#262D38] bg-[#EAE6DC] dark:bg-[#1B222D] shrink-0 ${
-              previewShape === 'avatar' ? 'h-16 w-16' : 'h-16 w-28'
-            }`}
-          >
+        <div className="rounded-lg border border-[#E5E7EB] dark:border-[#262D38] bg-[#FAF9F6] dark:bg-[#0D1014] p-3 space-y-2.5">
+          <div className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-[#E5E7EB] dark:border-[#262D38] bg-slate-50 dark:bg-[#141920] p-2">
             <img
               src={safePreviewImage}
               alt={`${label} preview`}
@@ -179,12 +175,14 @@ export function MediaUploadField({
               loading="lazy"
               decoding="async"
               onLoad={() => setPreviewLoaded(true)}
-              className={`h-full w-full object-cover transition-opacity duration-300 ${
+              className={`${
+                previewShape === 'avatar' ? 'max-h-[220px]' : 'max-h-[300px]'
+              } w-auto max-w-full object-contain rounded-lg bg-slate-50 dark:bg-[#141920] transition-opacity duration-300 ${
                 previewLoaded ? 'opacity-100' : 'opacity-0'
               }`}
             />
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0">
             <p className="text-xs font-medium text-[#111827] dark:text-[#F9FAFB]">
               Live Preview Ready
             </p>

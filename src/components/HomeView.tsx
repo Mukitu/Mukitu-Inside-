@@ -8,7 +8,6 @@ import {
   FileText,
   RefreshCw,
   Search,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import type {
@@ -33,7 +32,6 @@ interface HomeViewProps {
   isLoading: boolean;
   isConfigured: boolean;
   loadError: string | null;
-  isAdminLoggedIn: boolean;
   onRetry: () => void;
   onNavigate: (route: AppRoute) => void;
 }
@@ -123,7 +121,6 @@ export function HomeView({
   isLoading,
   isConfigured,
   loadError,
-  isAdminLoggedIn,
   onRetry,
   onNavigate,
 }: HomeViewProps) {
@@ -332,7 +329,7 @@ export function HomeView({
                         referrerPolicy="no-referrer"
                         loading="lazy"
                         decoding="async"
-                        className="h-12 w-12 shrink-0 rounded-sm object-cover border border-[#E5E7EB] dark:border-[#262D38]"
+                        className="h-12 w-12 shrink-0 rounded-sm object-cover object-top border border-[#E5E7EB] dark:border-[#262D38]"
                       />
                     ) : (
                       <div
@@ -895,16 +892,6 @@ export function HomeView({
             </p>
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              {isAdminLoggedIn && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ view: 'admin' })}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#0D9488] px-5 py-2 text-xs font-medium text-white hover:bg-[#0F766E] transition-colors"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Open Admin CMS</span>
-                </button>
-              )}
               {safeSsrnUrl && (
                 <a
                   href={safeSsrnUrl}
