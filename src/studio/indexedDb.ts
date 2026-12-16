@@ -8,6 +8,7 @@ import {
   type StudioPageSummary,
   type StudioProject,
   type StudioProjectBackup,
+  type StudioStorageStats,
 } from './types';
 
 const DB_NAME = 'DocumentStudioLocalDB';
@@ -611,6 +612,7 @@ export const studioStorage = {
         id: newPageId,
         projectId: newProjectId,
         kind: validKind,
+        inputMode: p.inputMode === 'latex' ? 'latex' : 'standard',
         chapterLabel:
           typeof p.chapterLabel === 'string' ? p.chapterLabel : `Section ${idx + 1}`,
         title: typeof p.title === 'string' ? p.title : `Page ${idx + 1}`,
@@ -680,6 +682,124 @@ export const studioStorage = {
     return importedProject;
   },
 
+  async purgeOrphanedMedia(projectId?: string): Promise<number> {
+    const db = await openStudioDb();
+    let pages: StudioPage[] = [];
+    let storedMedia: StudioMediaRecord[] = [];
+
+    if (!db) {
+      const fb = readFallback();
+      pages = Object.values(fb.pages);
+      storedMedia = Object.values(fb.media);
+    } else {
+      const tx = db.transaction([STORE_PAGES, STORE_MEDIA], 'readonly');
+      pages = (await reqToPromise(tx.objectStore(STORE_PAGES).getAll())) as StudioPage[];
+      storedMedia = (await reqToPromise(
+        tx.objectStore(STORE_MEDIA).getAll()
+      )) as StudioMediaRecord[];
+    }
+
+    const referencedIds = new Set<string>();
+    const inlineTokenRegex = /studio-img:([a-zA-Z0-9_-]+)/g;
+    for (const p of pages) {
+      for (const fig of p.figures || []) {
+        referencedIds.add(fig.mediaId);
+      }
+      if (p.content) {
+        let m: RegExpExecArray | null;
+        while ((m = inlineTokenRegex.exec(p.content)) !== null) {
+          referencedIds.add(m[1]);
+        }
+        inlineTokenRegex.lastIndex = 0;
+      }
+    }
+
+    let removedCount = 0;
+
+    // Purge unreferenced session-RAM media
+    for (const [id, rec] of sessionMediaStore.entries()) {
+      if (projectId && rec.projectId !== projectId) continue;
+      if (!referencedIds.has(id)) {
+        sessionMediaStore.delete(id);
+        removedCount++;
+      }
+    }
+
+    // Purge unreferenced persisted IndexedDB / fallback media
+    const orphanIds = storedMedia
+      .filter((m) => (!projectId || m.projectId === projectId) && !referencedIds.has(m.id))
+      .map((m) => m.id);
+
+    if (orphanIds.length > 0) {
+      if (!db) {
+        const fb = readFallback();
+        for (const id of orphanIds) {
+          delete fb.media[id];
+        }
+        writeFallback(fb);
+      } else {
+        const tx = db.transaction(STORE_MEDIA, 'readwrite');
+        const store = tx.objectStore(STORE_MEDIA);
+        for (const id of orphanIds) {
+          store.delete(id);
+        }
+        await txDone(tx);
+      }
+      removedCount += orphanIds.length;
+    }
+
+    return removedCount;
+  },
+
+  async getLocalStorageStats(): Promise<StudioStorageStats> {
+    const db = await openStudioDb();
+    let projects: StudioProject[] = [];
+    let pages: StudioPage[] = [];
+    let media: StudioMediaRecord[] = [];
+
+    if (!db) {
+      const fb = readFallback();
+      projects = Object.values(fb.projects);
+      pages = Object.values(fb.pages);
+      media = Object.values(fb.media);
+    } else {
+      const tx = db.transaction([STORE_PROJECTS, STORE_PAGES, STORE_MEDIA], 'readonly');
+      [projects, pages, media] = (await Promise.all([
+        reqToPromise(tx.objectStore(STORE_PROJECTS).getAll()),
+        reqToPromise(tx.objectStore(STORE_PAGES).getAll()),
+        reqToPromise(tx.objectStore(STORE_MEDIA).getAll()),
+      ])) as [StudioProject[], StudioPage[], StudioMediaRecord[]];
+    }
+
+    const mediaById = new Map<string, StudioMediaRecord>();
+    for (const m of media) mediaById.set(m.id, m);
+    let sessionOnlyCount = 0;
+    for (const [id, rec] of sessionMediaStore.entries()) {
+      if (!mediaById.has(id)) sessionOnlyCount++;
+      mediaById.set(id, rec);
+    }
+
+    let textBytes = 0;
+    for (const p of projects) {
+      textBytes += (p.title.length + p.subtitle.length + p.author.length + p.keywords.length + 220) * 2;
+    }
+    for (const pg of pages) {
+      textBytes += (pg.title.length + pg.chapterLabel.length + pg.content.length + 140) * 2;
+    }
+    let mediaBytes = 0;
+    for (const m of mediaById.values()) {
+      mediaBytes += m.sizeBytes || Math.round((m.dataUrl.length * 3) / 4);
+    }
+
+    return {
+      projectCount: projects.length,
+      pageCount: pages.length,
+      mediaCount: mediaById.size,
+      sessionMediaCount: sessionOnlyCount,
+      estimatedBytes: textBytes + mediaBytes,
+    };
+  },
+
   async clearAllLocalData(): Promise<void> {
     sessionMediaStore.clear();
     try {
@@ -703,19 +823,23 @@ export const studioStorage = {
 };
 
 /**
- * Client-side local image optimization via Canvas so inserted figures stay
- * crisp on A4/Letter/Legal pages while keeping browser IndexedDB fast.
+ * Client-side local image optimization via Canvas so any uploaded device image
+ * (PNG, JPG, WebP, GIF, BMP, AVIF, SVG) renders crisply on A4/Letter/Legal pages
+ * while keeping browser IndexedDB/memory fast and lightweight.
  */
 export async function optimizeLocalImageFile(
   file: File,
   maxDimension = 1600
 ): Promise<{ dataUrl: string; mimeType: string; sizeBytes: number }> {
-  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-  if (!allowed.includes(file.type)) {
-    throw new Error('Please choose a PNG, JPG, WebP, or GIF image file.');
+  const looksLikeImage =
+    file.type.startsWith('image/') ||
+    /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(file.name);
+
+  if (!looksLikeImage) {
+    throw new Error('Please choose a valid image file from your device.');
   }
-  if (file.size > 15 * 1024 * 1024) {
-    throw new Error('Image is larger than 15 MB. Please choose a smaller file.');
+  if (file.size > 20 * 1024 * 1024) {
+    throw new Error('Image is larger than 20 MB. Please choose a smaller file.');
   }
 
   return new Promise((resolve, reject) => {
@@ -728,39 +852,66 @@ export async function optimizeLocalImageFile(
         return;
       }
 
-      const img = new Image();
-      img.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
-      img.onload = () => {
-        const w = img.naturalWidth || img.width;
-        const h = img.naturalHeight || img.height;
-        const scale = Math.min(1, maxDimension / Math.max(w, h, 1));
-        const targetW = Math.max(1, Math.round(w * scale));
-        const targetH = Math.max(1, Math.round(h * scale));
+      // Preserve SVG cleanly without rasterizing loss
+      if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) {
+        resolve({
+          dataUrl: originalUrl,
+          mimeType: 'image/svg+xml',
+          sizeBytes: file.size || Math.round((originalUrl.length * 3) / 4),
+        });
+        return;
+      }
 
-        const canvas = document.createElement('canvas');
-        canvas.width = targetW;
-        canvas.height = targetH;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
+      const img = new Image();
+      img.onerror = () => {
+        // Fallback if browser cannot decode exotic image format into canvas
+        reject(
+          new Error(
+            'Could not decode this image format in your browser. Please use PNG, JPG, or WebP.'
+          )
+        );
+      };
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          const scale = Math.min(1, maxDimension / Math.max(w, h, 1));
+          const targetW = Math.max(1, Math.round(w * scale));
+          const targetH = Math.max(1, Math.round(h * scale));
+
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve({
+              dataUrl: originalUrl,
+              mimeType: file.type || 'image/png',
+              sizeBytes: file.size,
+            });
+            return;
+          }
+
+          const usePng =
+            (file.type === 'image/png' || file.type === 'image/webp') &&
+            file.size < 950 * 1024;
+          if (!usePng) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, targetW, targetH);
+          }
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          const mimeType = usePng ? 'image/png' : 'image/jpeg';
+          const dataUrl = canvas.toDataURL(mimeType, usePng ? undefined : 0.86);
+          const estimatedBytes = Math.round((dataUrl.length * 3) / 4);
+          resolve({ dataUrl, mimeType, sizeBytes: estimatedBytes });
+        } catch {
           resolve({
             dataUrl: originalUrl,
-            mimeType: file.type,
+            mimeType: file.type || 'image/jpeg',
             sizeBytes: file.size,
           });
-          return;
         }
-
-        const usePng = file.type === 'image/png' && file.size < 900 * 1024;
-        if (!usePng) {
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, targetW, targetH);
-        }
-        ctx.drawImage(img, 0, 0, targetW, targetH);
-
-        const mimeType = usePng ? 'image/png' : 'image/jpeg';
-        const dataUrl = canvas.toDataURL(mimeType, usePng ? undefined : 0.86);
-        const estimatedBytes = Math.round((dataUrl.length * 3) / 4);
-        resolve({ dataUrl, mimeType, sizeBytes: estimatedBytes });
       };
       img.src = originalUrl;
     };

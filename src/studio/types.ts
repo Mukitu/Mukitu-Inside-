@@ -2,6 +2,8 @@ export type DocumentFormat = 'thesis' | 'research_two_col' | 'academic';
 
 export type ColumnMode = 'single' | 'double';
 
+export type StudioInputMode = 'standard' | 'latex';
+
 export type PageSize = 'A4' | 'Letter' | 'Legal';
 
 export type StudioPageKind =
@@ -89,11 +91,20 @@ export interface StudioPage {
   id: string;
   projectId: string;
   kind: StudioPageKind;
+  inputMode?: StudioInputMode;
   chapterLabel: string;
   title: string;
   content: string;
   figures: StudioFigureRef[];
   updatedAt: string;
+}
+
+export interface StudioStorageStats {
+  projectCount: number;
+  pageCount: number;
+  mediaCount: number;
+  sessionMediaCount: number;
+  estimatedBytes: number;
 }
 
 export interface StudioPageSummary {
@@ -168,4 +179,11 @@ export function summarizePage(page: StudioPage): StudioPageSummary {
     figureCount: page.figures.length,
     updatedAt: page.updatedAt,
   };
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }

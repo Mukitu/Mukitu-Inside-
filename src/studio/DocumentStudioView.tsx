@@ -19,6 +19,7 @@ import {
   FilePlus2,
   FileText,
   FolderOpen,
+  HardDrive,
   Heading1,
   Heading2,
   ImagePlus,
@@ -52,6 +53,7 @@ import {
   PAGE_SIZE_SPECS,
   countWords,
   createId,
+  formatBytes,
   getEffectiveColumnMode,
   summarizePage,
   type ColumnMode,
@@ -59,11 +61,13 @@ import {
   type LineSpacingMode,
   type PageSize,
   type StudioFigureRef,
+  type StudioInputMode,
   type StudioMediaRecord,
   type StudioPage,
   type StudioPageKind,
   type StudioPageSummary,
   type StudioProject,
+  type StudioStorageStats,
 } from './types';
 
 interface DocumentStudioViewProps {
@@ -129,9 +133,9 @@ export function DocumentStudioView({
   const [newDocFormat, setNewDocFormat] = useState<DocumentFormat>('thesis');
   const [newDocPageSize, setNewDocPageSize] = useState<PageSize>('A4');
   const [newDocTitle, setNewDocTitle] = useState('');
-  const [insertSessionOnly, setInsertSessionOnly] = useState(true);
+  const [insertSessionOnly, setInsertSessionOnly] = useState(false);
   const [confirmAction, setConfirmAction] = useState<
-    null | 'clear_media' | 'reset_all' | 'delete_project'
+    null | 'delete_page' | 'clear_media' | 'reset_all' | 'delete_project'
   >(null);
 
   // Status & export states
@@ -141,6 +145,7 @@ export function DocumentStudioView({
   const [exportingPdf, setExportingPdf] = useState<'single' | 'full' | null>(null);
   const [printPages, setPrintPages] = useState<StudioPage[] | null>(null);
   const [storageEngineLabel, setStorageEngineLabel] = useState('IndexedDB');
+  const [storageStats, setStorageStats] = useState<StudioStorageStats | null>(null);
 
   // Refs
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -150,6 +155,11 @@ export function DocumentStudioView({
   const previewSheetRef = useRef<HTMLDivElement>(null);
   const saveTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  const refreshStorageStats = useCallback(async () => {
+    const stats = await studioStorage.getLocalStorageStats();
+    setStorageStats(stats);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -172,6 +182,7 @@ export function DocumentStudioView({
         id: createId('page'),
         projectId: project.id,
         kind: 'section',
+        inputMode: 'standard',
         chapterLabel: 'Section 1',
         title: 'Untitled Page',
         content: '',
@@ -201,6 +212,8 @@ export function DocumentStudioView({
     setActivePage(firstPage);
     setOutlineWindow(0);
     setOutlineQuery('');
+    const stats = await studioStorage.getLocalStorageStats();
+    setStorageStats(stats);
   }, []);
 
   // Bootstrap from browser-local IndexedDB on mount
@@ -512,12 +525,20 @@ export function DocumentStudioView({
 
   const handleDeleteActivePage = useCallback(async () => {
     if (!activeProject || !activePageId || pageSummaries.length <= 1) {
+      setConfirmAction(null);
       showToast('A document must have at least one page.');
       return;
     }
 
-    const nextOrder = activeProject.pageOrder.filter((id) => id !== activePageId);
-    const nextSummaries = pageSummaries.filter((p) => p.id !== activePageId);
+    // Cancel any pending debounced write for the page being deleted
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+
+    const deletingId = activePageId;
+    const nextOrder = activeProject.pageOrder.filter((id) => id !== deletingId);
+    const nextSummaries = pageSummaries.filter((p) => p.id !== deletingId);
     const nextIdx = Math.min(activePageIndex, nextSummaries.length - 1);
     const nextPageId = nextSummaries[nextIdx]?.id ?? null;
 
@@ -528,19 +549,58 @@ export function DocumentStudioView({
     };
 
     await Promise.all([
-      studioStorage.deletePage(activePageId),
+      studioStorage.deletePage(deletingId),
       studioStorage.saveProject(updatedProject),
     ]);
 
+    // Purge any orphaned local/session images that belonged only to the deleted page
+    const purgedCount = await studioStorage.purgeOrphanedMedia(activeProject.id);
+    const refreshedMedia = await studioStorage.getProjectMediaMap(activeProject.id);
+
     setActiveProject(updatedProject);
+    setProjects((prev) =>
+      prev.map((p) => (p.id === updatedProject.id ? updatedProject : p))
+    );
     setPageSummaries(nextSummaries);
+    setMediaMap(refreshedMedia);
+
     if (nextPageId) {
       const loaded = await studioStorage.getPage(nextPageId);
       setActivePageId(nextPageId);
       setActivePage(loaded);
     }
-    showToast('Page removed');
-  }, [activeProject, activePageId, activePageIndex, pageSummaries, showToast]);
+
+    setConfirmAction(null);
+    await refreshStorageStats();
+    showToast(
+      purgedCount > 0
+        ? `Page deleted & freed ${purgedCount} unused cached ${purgedCount === 1 ? 'image' : 'images'}`
+        : 'Page deleted from local storage'
+    );
+  }, [
+    activeProject,
+    activePageId,
+    activePageIndex,
+    pageSummaries,
+    refreshStorageStats,
+    showToast,
+  ]);
+
+  const handleClearLocalCache = useCallback(async () => {
+    await flushActivePageSave(activePage);
+    const purged = await studioStorage.purgeOrphanedMedia();
+    if (activeProject) {
+      const refreshedMedia = await studioStorage.getProjectMediaMap(activeProject.id);
+      setMediaMap(refreshedMedia);
+    }
+    const stats = await studioStorage.getLocalStorageStats();
+    setStorageStats(stats);
+    showToast(
+      purged > 0
+        ? `Cleared ${purged} unused cached ${purged === 1 ? 'image' : 'images'} (${formatBytes(stats.estimatedBytes)} used)`
+        : `Browser cache is clean (${formatBytes(stats.estimatedBytes)} used)`
+    );
+  }, [activePage, activeProject, flushActivePageSave, showToast]);
 
   const insertSnippet = useCallback(
     (snippet: string) => {
@@ -575,6 +635,17 @@ export function DocumentStudioView({
     [activePage, schedulePageSave]
   );
 
+  const buildFigureMarker = useCallback(
+    (mediaId: string, caption: string, mode: StudioInputMode): string => {
+      const safeCaption = caption.trim() || 'Figure caption';
+      if (mode === 'latex') {
+        return `\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.80\\textwidth]{studio-img:${mediaId}}\n  \\caption{${safeCaption}}\n\\end{figure}\n`;
+      }
+      return `\n![${safeCaption}](studio-img:${mediaId})\n`;
+    },
+    []
+  );
+
   const handleInsertLocalImage = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -598,34 +669,57 @@ export function DocumentStudioView({
         await studioStorage.saveMedia(mediaRec, insertSessionOnly);
         setMediaMap((prev) => ({ ...prev, [mediaId]: mediaRec }));
 
+        const defaultCaption =
+          file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() ||
+          'Uploaded figure';
+        const isTwoCol = getEffectiveColumnMode(activeProject) === 'double';
         const figRef: StudioFigureRef = {
           id: createId('fig'),
           mediaId,
-          caption: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
-          widthPercent: 85,
+          caption: defaultCaption,
+          widthPercent: isTwoCol ? 65 : 85,
           sessionOnly: insertSessionOnly,
           fileName: file.name,
           createdAt: now,
         };
 
+        const mode = activePage.inputMode ?? 'standard';
+        const marker = buildFigureMarker(mediaId, defaultCaption, mode);
+        const ta = textareaRef.current;
+        const current = activePage.content;
+        const start = ta?.selectionStart ?? current.length;
+        const end = ta?.selectionEnd ?? current.length;
+        const nextContent =
+          current.slice(0, start) + marker + current.slice(end);
+
         schedulePageSave({
           ...activePage,
+          content: nextContent,
           figures: [...activePage.figures, figRef],
           updatedAt: now,
         });
 
+        await refreshStorageStats();
         showToast(
           insertSessionOnly
-            ? 'Image inserted (temporary session only)'
-            : 'Image inserted locally in browser'
+            ? `Uploaded "${file.name}" (session-only, ${formatBytes(optimized.sizeBytes)})`
+            : `Uploaded "${file.name}" locally (${formatBytes(optimized.sizeBytes)})`
         );
       } catch (err) {
         showToast(
-          err instanceof Error ? err.message : 'Unable to insert selected image.'
+          err instanceof Error ? err.message : 'Unable to upload selected image.'
         );
       }
     },
-    [activeProject, activePage, insertSessionOnly, schedulePageSave, showToast]
+    [
+      activeProject,
+      activePage,
+      insertSessionOnly,
+      buildFigureMarker,
+      schedulePageSave,
+      refreshStorageStats,
+      showToast,
+    ]
   );
 
   const handleUpdateFigure = useCallback(
@@ -645,8 +739,28 @@ export function DocumentStudioView({
   const handleRemoveFigure = useCallback(
     async (figure: StudioFigureRef) => {
       if (!activePage) return;
+      const escapedId = figure.mediaId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const cleanedContent = activePage.content
+        .replace(
+          new RegExp(
+            `\\n?\\\\begin\\{figure\\*?\\}[\\s\\S]*?studio-img:${escapedId}[\\s\\S]*?\\\\end\\{figure\\*?\\}\\n?`,
+            'g'
+          ),
+          '\n'
+        )
+        .replace(
+          new RegExp(`\\n?!\\[[^\\]]*\\]\\(studio-img:${escapedId}\\)\\n?`, 'g'),
+          '\n'
+        )
+        .replace(
+          new RegExp(`\\n?\\\\includegraphics(?:\\[[^\\]]*\\])?\\{studio-img:${escapedId}\\}\\n?`, 'g'),
+          '\n'
+        )
+        .replace(/\n{3,}/g, '\n\n');
+
       schedulePageSave({
         ...activePage,
+        content: cleanedContent,
         figures: activePage.figures.filter((f) => f.id !== figure.id),
         updatedAt: new Date().toISOString(),
       });
@@ -656,9 +770,10 @@ export function DocumentStudioView({
         delete next[figure.mediaId];
         return next;
       });
-      showToast('Figure removed');
+      await refreshStorageStats();
+      showToast('Image removed & browser memory freed');
     },
-    [activePage, schedulePageSave, showToast]
+    [activePage, schedulePageSave, refreshStorageStats, showToast]
   );
 
   const handleClearProjectMedia = useCallback(async () => {
@@ -670,11 +785,23 @@ export function DocumentStudioView({
       activeProject.id,
       activeProject.pageOrder
     );
-    const cleanedPages = allPages.map((p) =>
-      p.figures.length > 0
-        ? { ...p, figures: [], updatedAt: new Date().toISOString() }
-        : p
-    );
+    const cleanedPages = allPages.map((p) => {
+      const strippedContent = p.content
+        .replace(/\n?!\[[^\]]*\]\(studio-img:[a-zA-Z0-9_-]+\)\n?/g, '\n')
+        .replace(
+          /\n?\\begin\{figure\*?\}[\s\S]*?studio-img:[a-zA-Z0-9_-]+[\s\S]*?\\end\{figure\*?\}\n?/g,
+          '\n'
+        )
+        .replace(/\n{3,}/g, '\n\n');
+      return p.figures.length > 0 || strippedContent !== p.content
+        ? {
+            ...p,
+            content: strippedContent,
+            figures: [],
+            updatedAt: new Date().toISOString(),
+          }
+        : p;
+    });
     await studioStorage.savePagesBulk(cleanedPages);
 
     setMediaMap({});
@@ -684,8 +811,16 @@ export function DocumentStudioView({
       setActivePage(updatedCurrent);
     }
     setConfirmAction(null);
+    await refreshStorageStats();
     showToast('All local & session images cleared');
-  }, [activeProject, activePage, activePageId, flushActivePageSave, showToast]);
+  }, [
+    activeProject,
+    activePage,
+    activePageId,
+    flushActivePageSave,
+    refreshStorageStats,
+    showToast,
+  ]);
 
   const handleCreateNewProject = useCallback(async () => {
     await flushActivePageSave(activePage);
@@ -969,7 +1104,7 @@ export function DocumentStudioView({
       <input
         ref={imageInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept="image/*"
         onChange={handleInsertLocalImage}
         className="hidden"
       />
@@ -999,7 +1134,7 @@ export function DocumentStudioView({
             <button
               type="button"
               onClick={() => setProjectsOpen(true)}
-              className="inline-flex min-w-0 max-w-[260px] sm:max-w-[340px] items-center gap-2 rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-3 h-9 text-left hover:border-[#0D9488] transition-colors"
+              className="inline-flex min-w-0 max-w-[240px] sm:max-w-[320px] items-center gap-2 rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-3 h-9 text-left hover:border-[#0D9488] transition-colors"
             >
               <FolderOpen className="h-4 w-4 shrink-0 text-[#0D9488] dark:text-[#2DD4BF]" />
               <span className="truncate text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
@@ -1007,15 +1142,25 @@ export function DocumentStudioView({
               </span>
             </button>
 
-            <span className="hidden xl:inline-flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap tabular-nums">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              title="View local browser storage & clear cache"
+              className="hidden xl:inline-flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8] hover:text-[#0D9488] dark:hover:text-[#2DD4BF] whitespace-nowrap tabular-nums transition-colors"
+            >
+              <HardDrive className="h-3.5 w-3.5 text-[#0D9488] dark:text-[#2DD4BF]" />
               <span>{saveLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span>{storageEngineLabel}</span>
               <span aria-hidden="true">·</span>
               <span>{pageSummaries.length} {pageSummaries.length === 1 ? 'page' : 'pages'}</span>
               <span aria-hidden="true">·</span>
               <span>{totalWordCount.toLocaleString()} words</span>
-            </span>
+              {storageStats && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatBytes(storageStats.estimatedBytes)}</span>
+                </>
+              )}
+            </button>
           </div>
 
           {/* Right: Format, Column Mode, Paper Size, Settings & Export Actions */}
@@ -1371,7 +1516,7 @@ export function DocumentStudioView({
 
             <button
               type="button"
-              onClick={handleDeleteActivePage}
+              onClick={() => setConfirmAction('delete_page')}
               disabled={pageSummaries.length <= 1}
               title="Delete current page"
               aria-label="Delete current page"
@@ -1382,7 +1527,7 @@ export function DocumentStudioView({
           </div>
         </aside>
 
-        {/* PANE 2: Focused Markdown + LaTeX Math + Local Figure Editor */}
+        {/* PANE 2: Focused Standard/English + Raw LaTeX + Local Image Editor */}
         <section
           className={`${
             mobilePane === 'editor' ? 'flex' : 'hidden lg:flex'
@@ -1390,19 +1535,65 @@ export function DocumentStudioView({
         >
           {activePage && (
             <>
-              {/* Page Structure Inputs */}
+              {/* Page Structure & Input Mode Controls */}
               <div className="p-4 border-b border-[#E2E8F0] dark:border-[#1E293B] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                  <span className="font-mono font-semibold text-[#0D9488] dark:text-[#2DD4BF]">
-                    Page {activePageIndex + 1} of {pageSummaries.length}
-                  </span>
-                  <span>
-                    {countWords(activePage.content)} words ·{' '}
-                    {getEffectiveColumnMode(activeProject) === 'double'
-                      ? '2-Col'
-                      : '1-Col'}{' '}
-                    · {activeSpec.label} ({activeSpec.dimensionsLabel})
-                  </span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-mono font-semibold text-[#0D9488] dark:text-[#2DD4BF]">
+                      Page {activePageIndex + 1} of {pageSummaries.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmAction('delete_page')}
+                      disabled={pageSummaries.length <= 1}
+                      className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] dark:border-[#1E293B] px-2 py-0.5 text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-40"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>Delete Page</span>
+                    </button>
+                  </div>
+
+                  {/* Input / Authoring Mode Selector: Standard / English vs. LaTeX Code */}
+                  <div
+                    role="group"
+                    aria-label="Writing input mode"
+                    className="inline-flex items-center rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] p-0.5"
+                  >
+                    {(
+                      [
+                        { id: 'standard', label: 'Standard / English' },
+                        { id: 'latex', label: 'LaTeX Code' },
+                      ] as const
+                    ).map((modeOpt) => {
+                      const active = (activePage.inputMode ?? 'standard') === modeOpt.id;
+                      return (
+                        <button
+                          key={modeOpt.id}
+                          type="button"
+                          onClick={() => {
+                            schedulePageSave({
+                              ...activePage,
+                              inputMode: modeOpt.id,
+                              updatedAt: new Date().toISOString(),
+                            });
+                            showToast(
+                              modeOpt.id === 'latex'
+                                ? 'Switched page to Raw LaTeX Code mode'
+                                : 'Switched page to Standard / English mode'
+                            );
+                          }}
+                          aria-pressed={active}
+                          className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                            active
+                              ? 'bg-[#0F172A] dark:bg-[#0D9488] text-white'
+                              : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
+                          }`}
+                        >
+                          {modeOpt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
@@ -1469,30 +1660,54 @@ export function DocumentStudioView({
                 </div>
               </div>
 
-              {/* Formatting, LaTeX Math & Local Image Toolbar */}
+              {/* Formatting, LaTeX Math & Device Image Upload Toolbar */}
               <div className="flex flex-wrap items-center gap-1 border-b border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0F141D] px-3 py-2">
-                {(
-                  [
-                    { icon: Heading1, label: 'H1', snippet: '\n# Section Heading\n' },
-                    { icon: Heading2, label: 'H2', snippet: '\n## Subsection Heading\n' },
-                    { icon: Bold, label: 'Bold', snippet: '**bold text**' },
-                    { icon: Italic, label: 'Italic', snippet: '*italic text*' },
-                    { icon: List, label: 'List', snippet: '\n- Item one\n- Item two\n' },
-                    { icon: Quote, label: 'Quote', snippet: '\n> Quoted academic note or definition.\n' },
-                    {
-                      icon: Table2,
-                      label: 'Table',
-                      snippet:
-                        '\n| Metric | Baseline | Proposed |\n| --- | --- | --- |\n| Accuracy | 84.2% | 91.6% |\n| Loss | 0.412 | 0.198 |\n',
-                    },
-                    { icon: Sigma, label: '$Math$', snippet: '$\\alpha + \\beta = \\gamma$' },
-                    {
-                      icon: Code2,
-                      label: '$$Eq$$',
-                      snippet:
-                        '\n$$\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$$\n',
-                    },
-                  ] as const
+                {(activePage.inputMode === 'latex'
+                  ? ([
+                      { icon: Heading1, label: '\\section', snippet: '\n\\section{Introduction}\n' },
+                      { icon: Heading2, label: '\\subsec', snippet: '\n\\subsection{Background}\n' },
+                      { icon: Bold, label: '\\textbf', snippet: '\\textbf{bold text}' },
+                      { icon: Italic, label: '\\textit', snippet: '\\textit{italic text}' },
+                      {
+                        icon: List,
+                        label: 'itemize',
+                        snippet: '\n\\begin{itemize}\n  \\item First point\n  \\item Second point\n\\end{itemize}\n',
+                      },
+                      {
+                        icon: Table2,
+                        label: 'table',
+                        snippet:
+                          '\n\\begin{table}[htbp]\n  \\centering\n  \\caption{Comparative Results}\n  \\begin{tabular}{l c c}\n    \\toprule\n    Method & Accuracy & Loss \\\\\n    \\midrule\n    Baseline & 84.2\\% & 0.412 \\\\\n    Proposed & 92.4\\% & 0.198 \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}\n',
+                      },
+                      { icon: Sigma, label: '$Math$', snippet: '$\\alpha + \\beta = \\gamma$' },
+                      {
+                        icon: Code2,
+                        label: 'equation',
+                        snippet:
+                          '\n\\begin{equation}\n  \\mathcal{L}(\\theta) = \\frac{1}{N} \\sum_{i=1}^{N} \\ell(f_\\theta(x_i), y_i)\n\\end{equation}\n',
+                      },
+                    ] as const)
+                  : ([
+                      { icon: Heading1, label: 'H1', snippet: '\n# Section Heading\n' },
+                      { icon: Heading2, label: 'H2', snippet: '\n## Subsection Heading\n' },
+                      { icon: Bold, label: 'Bold', snippet: '**bold text**' },
+                      { icon: Italic, label: 'Italic', snippet: '*italic text*' },
+                      { icon: List, label: 'List', snippet: '\n- Item one\n- Item two\n' },
+                      { icon: Quote, label: 'Quote', snippet: '\n> Quoted academic note or definition.\n' },
+                      {
+                        icon: Table2,
+                        label: 'Table',
+                        snippet:
+                          '\n| Metric | Baseline | Proposed |\n| --- | --- | --- |\n| Accuracy | 84.2% | 91.6% |\n| Loss | 0.412 | 0.198 |\n',
+                      },
+                      { icon: Sigma, label: '$Math$', snippet: '$\\alpha + \\beta = \\gamma$' },
+                      {
+                        icon: Code2,
+                        label: '$$Eq$$',
+                        snippet:
+                          '\n$$\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$$\n',
+                      },
+                    ] as const)
                 ).map((tool) => {
                   const Icon = tool.icon;
                   return (
@@ -1512,10 +1727,10 @@ export function DocumentStudioView({
                 <button
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded border border-[#0D9488]/40 bg-[#0D9488]/10 px-2.5 text-[11px] font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#0D9488]/15 transition-colors whitespace-nowrap"
+                  className="inline-flex h-8 items-center gap-1.5 rounded border border-[#0D9488] bg-[#0D9488] px-2.5 text-[11px] font-medium text-white hover:bg-[#0F766E] transition-colors whitespace-nowrap"
                 >
                   <ImagePlus className="h-3.5 w-3.5" />
-                  <span>Insert Local Image</span>
+                  <span>Upload Image</span>
                 </button>
               </div>
 
@@ -1531,17 +1746,31 @@ export function DocumentStudioView({
                       updatedAt: new Date().toISOString(),
                     })
                   }
-                  placeholder="Write plain text, Markdown headings/tables/lists, inline math ($E = mc^2$), or display equations ($$\sum_{i=1}^n x_i$$)..."
+                  placeholder={
+                    activePage.inputMode === 'latex'
+                      ? 'Write LaTeX directly: \\section{Introduction}, \\textbf{bold}, \\textit{italic}, \\begin{itemize} ... \\end{itemize}, \\begin{equation} ... \\end{equation}, \\begin{table} ... \\end{table}...'
+                      : 'Write plain English, Markdown headings/tables/lists, inline math ($E = mc^2$), display equations ($$\\sum_{i=1}^n x_i$$), or click Upload Image to insert a figure...'
+                  }
                   className="min-h-[340px] lg:min-h-[420px] flex-1 w-full resize-y rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FAFBFD] dark:bg-[#0B0F15] p-4 font-mono text-[13px] leading-relaxed text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] focus:border-[#0D9488] focus:outline-none"
                 />
 
-                {/* Local Session Images Attached to This Page */}
+                {/* Local Device Images & Figure Fit Controls */}
                 <div className="rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0F141D] p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                      Page Figures ({activePage.figures.length})
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                        Page Images ({activePage.figures.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => imageInputRef.current?.click()}
+                        className="inline-flex h-7 items-center gap-1 rounded border border-[#0D9488]/40 bg-[#0D9488]/10 px-2 text-[11px] font-medium text-[#0D9488] dark:text-[#2DD4BF] hover:bg-[#0D9488]/20 transition-colors"
+                      >
+                        <ImagePlus className="h-3 w-3" />
+                        <span>Upload Image</span>
+                      </button>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2.5 text-[11px]">
                       <label className="inline-flex items-center gap-1.5 text-[#475569] dark:text-[#94A3B8] cursor-pointer">
                         <input
                           type="checkbox"
@@ -1549,7 +1778,7 @@ export function DocumentStudioView({
                           onChange={(e) => setInsertSessionOnly(e.target.checked)}
                           className="accent-[#0D9488]"
                         />
-                        <span>Session-only (cleared on tab close)</span>
+                        <span>Session-only (clear on tab close)</span>
                       </label>
                       {totalMediaCount > 0 && (
                         <button
@@ -1565,11 +1794,11 @@ export function DocumentStudioView({
 
                   {activePage.figures.length === 0 ? (
                     <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                      Images stay strictly on your device (never uploaded to any server). Click{' '}
+                      Uploaded images stay strictly in your browser (never sent to any server) and insert right at your cursor. Click{' '}
                       <span className="font-medium text-[#0D9488] dark:text-[#2DD4BF]">
-                        Insert Local Image
+                        Upload Image
                       </span>{' '}
-                      above to place figures on this page.
+                      to pick an image from your computer or phone.
                     </p>
                   ) : (
                     <div className="space-y-2.5">
@@ -1592,7 +1821,7 @@ export function DocumentStudioView({
                               )}
                             </div>
 
-                            <div className="flex-1 min-w-0 w-full space-y-1.5">
+                            <div className="flex-1 min-w-0 w-full space-y-2">
                               <input
                                 type="text"
                                 value={fig.caption}
@@ -1602,41 +1831,73 @@ export function DocumentStudioView({
                                 placeholder="Figure caption..."
                                 className="h-8 w-full rounded border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B0F15] px-2 text-xs text-[#0F172A] dark:text-[#F1F5F9] focus:border-[#0D9488] focus:outline-none"
                               />
-                              <div className="flex items-center gap-3 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                                <label className="inline-flex items-center gap-2">
-                                  <span>Width: {fig.widthPercent}%</span>
-                                  <input
-                                    type="range"
-                                    min={35}
-                                    max={100}
-                                    step={5}
-                                    value={fig.widthPercent}
-                                    onChange={(e) =>
-                                      handleUpdateFigure(fig.id, {
-                                        widthPercent: Number(e.target.value),
-                                      })
-                                    }
-                                    className="w-24 accent-[#0D9488]"
-                                  />
-                                </label>
-                                <span>
-                                  {fig.sessionOnly ? 'Session-only' : 'Local DB'}
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                                <div className="inline-flex items-center rounded border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B0F15] p-0.5">
+                                  {(
+                                    [
+                                      { label: 'Compact', width: 45 },
+                                      { label: 'Half Width', width: 65 },
+                                      { label: 'Full Width', width: 100 },
+                                    ] as const
+                                  ).map((preset) => {
+                                    const active = fig.widthPercent === preset.width;
+                                    return (
+                                      <button
+                                        key={preset.label}
+                                        type="button"
+                                        onClick={() =>
+                                          handleUpdateFigure(fig.id, {
+                                            widthPercent: preset.width,
+                                          })
+                                        }
+                                        className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                                          active
+                                            ? 'bg-[#0F172A] dark:bg-[#0D9488] text-white'
+                                            : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
+                                        }`}
+                                      >
+                                        {preset.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <span className="tabular-nums">
+                                  {fig.widthPercent}%
+                                  {rec ? ` · ${formatBytes(rec.sizeBytes)}` : ''}
                                   {getEffectiveColumnMode(activeProject) === 'double'
                                     ? fig.widthPercent >= 80
-                                      ? ' · Spans 2 cols'
-                                      : ' · 1 col'
+                                      ? ' · 2-col span'
+                                      : ' · 1-col'
                                     : ''}
                                 </span>
+                                {!activePage.content.includes(`studio-img:${fig.mediaId}`) && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      insertSnippet(
+                                        buildFigureMarker(
+                                          fig.mediaId,
+                                          fig.caption,
+                                          activePage.inputMode ?? 'standard'
+                                        )
+                                      )
+                                    }
+                                    className="text-[#0D9488] dark:text-[#2DD4BF] hover:underline font-medium"
+                                  >
+                                    Place at cursor
+                                  </button>
+                                )}
                               </div>
                             </div>
 
                             <button
                               type="button"
                               onClick={() => handleRemoveFigure(fig)}
-                              aria-label="Remove figure"
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#E2E8F0] dark:border-[#1E293B] text-[#64748B] hover:border-red-400 hover:text-red-600"
+                              title="Remove image and free local memory"
+                              className="inline-flex h-8 shrink-0 items-center gap-1 rounded border border-[#E2E8F0] dark:border-[#1E293B] px-2 text-[11px] font-medium text-[#64748B] hover:border-red-400 hover:text-red-600 dark:hover:text-red-400"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Remove Image</span>
                             </button>
                           </div>
                         );
@@ -2009,16 +2270,63 @@ export function DocumentStudioView({
                 </div>
               </div>
 
-              {/* Browser-Local Backup & Data Privacy Controls */}
+              {/* Browser-Local Storage Stats, Cache Cleanup & Backup Controls */}
               <div className="border-t border-[#E2E8F0] dark:border-[#1E293B] pt-5 space-y-3">
-                <h3 className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                  Local Browser Storage ({storageEngineLabel})
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] flex items-center gap-1.5">
+                    <HardDrive className="h-3.5 w-3.5 text-[#0D9488]" />
+                    <span>Local Browser Storage ({storageEngineLabel})</span>
+                  </h3>
+                  {storageStats && (
+                    <span className="font-mono text-[11px] text-[#0D9488] dark:text-[#2DD4BF] tabular-nums">
+                      {formatBytes(storageStats.estimatedBytes)} used
+                    </span>
+                  )}
+                </div>
+
+                {storageStats && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div className="rounded border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-2.5 py-2">
+                      <p className="font-mono text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] tabular-nums">
+                        {storageStats.projectCount}
+                      </p>
+                      <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                        Manuscripts
+                      </p>
+                    </div>
+                    <div className="rounded border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-2.5 py-2">
+                      <p className="font-mono text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] tabular-nums">
+                        {storageStats.pageCount}
+                      </p>
+                      <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                        Total Pages
+                      </p>
+                    </div>
+                    <div className="rounded border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-2.5 py-2">
+                      <p className="font-mono text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] tabular-nums">
+                        {storageStats.mediaCount}
+                      </p>
+                      <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                        Local Images
+                      </p>
+                    </div>
+                    <div className="rounded border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-2.5 py-2">
+                      <p className="font-mono text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] tabular-nums">
+                        {formatBytes(storageStats.estimatedBytes)}
+                      </p>
+                      <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                        Browser Cache
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <p className="text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-                  All drafts, chapters, and images stay privately inside your browser on
-                  this device and are never transmitted to any server. Export a JSON
-                  backup anytime to transfer your work to another browser or device.
+                  All drafts, chapters, and uploaded images stay privately inside your
+                  browser and are never sent to any server. Delete pages or clear unused
+                  local cache anytime to keep your browser fast.
                 </p>
+
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -2038,10 +2346,18 @@ export function DocumentStudioView({
                   </button>
                   <button
                     type="button"
+                    onClick={handleClearLocalCache}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-3 text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#0D9488]"
+                  >
+                    <HardDrive className="h-3.5 w-3.5 text-[#0D9488]" />
+                    <span>Clear Local Cache</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setConfirmAction('clear_media')}
                     className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#141B26] px-3 text-xs font-medium text-[#475569] dark:text-[#CBD5E1] hover:border-amber-500"
                   >
-                    <span>Clear Local Images</span>
+                    <span>Clear Project Images</span>
                   </button>
                   <button
                     type="button"
@@ -2049,7 +2365,7 @@ export function DocumentStudioView({
                     className="inline-flex h-9 items-center gap-1.5 rounded-md border border-red-300 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-3 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>Clear All Local Data</span>
+                    <span>Clear Cache &amp; Reset Studio</span>
                   </button>
                 </div>
               </div>
@@ -2191,18 +2507,22 @@ export function DocumentStudioView({
         >
           <div className="w-full max-w-sm rounded-lg border border-[#E2E8F0] dark:border-[#1E293B] bg-[#FFFFFF] dark:bg-[#0F141D] p-5 shadow-2xl space-y-4">
             <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-              {confirmAction === 'clear_media'
-                ? 'Clear all local images for this document?'
-                : confirmAction === 'delete_project'
-                  ? 'Delete this manuscript from your browser?'
-                  : 'Clear all local studio data?'}
+              {confirmAction === 'delete_page'
+                ? `Delete Page ${activePageIndex + 1} (${activePage?.title || 'Untitled'})?`
+                : confirmAction === 'clear_media'
+                  ? 'Clear all local images for this document?'
+                  : confirmAction === 'delete_project'
+                    ? 'Delete this manuscript from your browser?'
+                    : 'Clear local cache & reset Studio?'}
             </h3>
             <p className="text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8]">
-              {confirmAction === 'clear_media'
-                ? 'This removes all session and browser-stored figures attached to this manuscript. Your text pages will remain intact.'
-                : confirmAction === 'delete_project'
-                  ? 'This permanently deletes the selected manuscript from local browser storage. Export a JSON backup first if you want a copy.'
-                  : 'This permanently erases all locally saved manuscripts, pages, and images from this browser.'}
+              {confirmAction === 'delete_page'
+                ? 'This permanently deletes this page and automatically purges any unused cached images attached only to it.'
+                : confirmAction === 'clear_media'
+                  ? 'This removes all session and browser-stored images attached to this manuscript and frees browser memory. Your text pages remain intact.'
+                  : confirmAction === 'delete_project'
+                    ? 'This permanently deletes the selected manuscript and its local images from your browser. Export a JSON backup first if you want a copy.'
+                    : 'This permanently erases all locally saved manuscripts, pages, cached images, and IndexedDB data from this browser.'}
             </p>
             <div className="flex items-center justify-end gap-2">
               <button
@@ -2215,7 +2535,8 @@ export function DocumentStudioView({
               <button
                 type="button"
                 onClick={() => {
-                  if (confirmAction === 'clear_media') handleClearProjectMedia();
+                  if (confirmAction === 'delete_page') handleDeleteActivePage();
+                  else if (confirmAction === 'clear_media') handleClearProjectMedia();
                   else if (confirmAction === 'delete_project') handleDeleteCurrentProject();
                   else handleResetAllLocalData();
                 }}

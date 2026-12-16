@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { AcademicBodyRenderer } from './mathAndMarkdown';
+import { AcademicBodyRenderer, extractInlineMediaIds } from './mathAndMarkdown';
 import {
   PAGE_SIZE_SPECS,
   getEffectiveColumnMode,
@@ -38,8 +38,8 @@ const FONT_SIZE_PX: Record<StudioProject['fontSizePt'], number> = {
 /**
  * 100% white-label academic paper sheet renderer.
  * Supports Single-Column Thesis/Monograph, Single-Column Academic Report,
- * and Two-Column Research Paper (Journal / Conference) layouts across A4,
- * US Letter, and US Legal with zero watermarks or site branding.
+ * and Two-Column Research Paper layouts in both Standard/English and Raw LaTeX
+ * input modes across A4, US Letter, and US Legal with zero watermarks.
  */
 export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps>(
   function StudioPageCanvas(
@@ -50,11 +50,18 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
     const isThesis = project.format === 'thesis';
     const isResearchPaper = project.format === 'research_two_col';
     const isTwoColumn = getEffectiveColumnMode(project) === 'double';
+    const inputMode = page.inputMode ?? 'standard';
     const fontSizePx = FONT_SIZE_PX[project.fontSizePt];
     const lineHeightClass = isTwoColumn
       ? TWO_COL_LINE_HEIGHT_CLASS[project.lineSpacing]
       : LINE_HEIGHT_CLASS[project.lineSpacing];
     const isTitlePage = page.kind === 'title';
+
+    const inlineMediaIds = extractInlineMediaIds(page.content);
+    const trailingFigures = page.figures.filter(
+      (fig) => !inlineMediaIds.has(fig.mediaId)
+    );
+    const inlineCount = page.figures.length - trailingFigures.length;
 
     const marginPaddingClass = isTwoColumn
       ? 'px-[48px] py-[48px]'
@@ -75,12 +82,12 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
             fontSize: `${fontSizePx}px`,
           };
 
-    const renderFigures = (insideTwoCol: boolean) => {
-      if (page.figures.length === 0) return null;
+    const renderTrailingFigures = (insideTwoCol: boolean) => {
+      if (trailingFigures.length === 0) return null;
 
       return (
         <div className={insideTwoCol ? 'mt-4 space-y-4' : 'mt-6 space-y-5'}>
-          {page.figures.map((fig, idx) => {
+          {trailingFigures.map((fig, idx) => {
             const media = mediaMap[fig.mediaId];
             const safeWidth = Math.min(100, Math.max(30, fig.widthPercent || 85));
             const spanAllColumns = insideTwoCol && safeWidth >= 80;
@@ -89,6 +96,7 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                 ? { width: `${safeWidth}%` }
                 : { width: '100%' }
               : { width: `${safeWidth}%` };
+            const figOrdinal = inlineCount + idx + 1;
 
             return (
               <figure
@@ -101,14 +109,14 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                 {media?.dataUrl ? (
                   <img
                     src={media.dataUrl}
-                    alt={fig.caption || fig.fileName || `Figure ${idx + 1}`}
+                    alt={fig.caption || fig.fileName || `Figure ${figOrdinal}`}
                     className={`${
                       insideTwoCol && !spanAllColumns ? 'max-h-[260px]' : 'max-h-[400px]'
                     } w-full object-contain rounded border border-[#E2E8F0] bg-[#FFFFFF]`}
                   />
                 ) : (
                   <div className="flex h-32 w-full items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 text-center text-xs text-[#64748B]">
-                    Session figure unavailable (re-insert from device)
+                    Local image unavailable (upload again from device)
                   </div>
                 )}
                 {fig.caption.trim() && (
@@ -119,8 +127,8 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                   >
                     <span className="font-semibold text-[#0F172A]">
                       {isResearchPaper
-                        ? `Fig. ${pageNumber}.${idx + 1}.`
-                        : `Figure ${pageNumber}.${idx + 1}:`}
+                        ? `Fig. ${pageNumber}.${figOrdinal}.`
+                        : `Figure ${pageNumber}.${figOrdinal}:`}
                     </span>{' '}
                     {fig.caption}
                   </figcaption>
@@ -203,15 +211,21 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                   )}
                 </div>
 
-                {page.content.trim() && (
+                {(page.content.trim() || trailingFigures.length > 0) && (
                   <div className={isTwoColumn ? 'studio-two-column flex-1' : 'flex-1'}>
-                    <AcademicBodyRenderer
-                      content={page.content}
-                      isThesis={false}
-                      twoColumn={isTwoColumn}
-                      isResearchTwoCol
-                    />
-                    {renderFigures(isTwoColumn)}
+                    {page.content.trim() && (
+                      <AcademicBodyRenderer
+                        content={page.content}
+                        isThesis={false}
+                        twoColumn={isTwoColumn}
+                        isResearchTwoCol
+                        inputMode={inputMode}
+                        mediaMap={mediaMap}
+                        figures={page.figures}
+                        pageNumber={pageNumber}
+                      />
+                    )}
+                    {renderTrailingFigures(isTwoColumn)}
                   </div>
                 )}
               </div>
@@ -263,7 +277,14 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
 
                 {page.content.trim() && (
                   <div className="mt-10 max-w-[520px] text-[13px] text-[#334155] text-center">
-                    <AcademicBodyRenderer content={page.content} isThesis={false} />
+                    <AcademicBodyRenderer
+                      content={page.content}
+                      isThesis={false}
+                      inputMode={inputMode}
+                      mediaMap={mediaMap}
+                      figures={page.figures}
+                      pageNumber={pageNumber}
+                    />
                   </div>
                 )}
 
@@ -272,7 +293,7 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                     {project.dateLabel}
                   </p>
                 )}
-                {renderFigures(false)}
+                {renderTrailingFigures(false)}
               </div>
             ) : (
               /* Clean English Academic / Report Cover Header (Respects Column Mode) */
@@ -303,14 +324,20 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                   </div>
                 </div>
 
-                {page.content.trim() && (
+                {(page.content.trim() || trailingFigures.length > 0) && (
                   <div className={`mt-6 ${isTwoColumn ? 'studio-two-column flex-1' : ''}`}>
-                    <AcademicBodyRenderer
-                      content={page.content}
-                      isThesis={false}
-                      twoColumn={isTwoColumn}
-                    />
-                    {renderFigures(isTwoColumn)}
+                    {page.content.trim() && (
+                      <AcademicBodyRenderer
+                        content={page.content}
+                        isThesis={false}
+                        twoColumn={isTwoColumn}
+                        inputMode={inputMode}
+                        mediaMap={mediaMap}
+                        figures={page.figures}
+                        pageNumber={pageNumber}
+                      />
+                    )}
+                    {renderTrailingFigures(isTwoColumn)}
                   </div>
                 )}
 
@@ -371,6 +398,10 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                     isThesis={isThesis}
                     twoColumn={false}
                     isResearchTwoCol={isResearchPaper}
+                    inputMode={inputMode}
+                    mediaMap={mediaMap}
+                    figures={page.figures}
+                    pageNumber={pageNumber}
                   />
                   {project.keywords.trim() && (
                     <p className="mt-5 border-t border-[#E2E8F0] pt-3 text-[12px] text-[#334155]">
@@ -380,7 +411,7 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                       {project.keywords}
                     </p>
                   )}
-                  {renderFigures(false)}
+                  {renderTrailingFigures(false)}
                 </>
               ) : (
                 <div className={isTwoColumn ? 'studio-two-column flex-1' : 'flex-1'}>
@@ -389,8 +420,12 @@ export const StudioPageCanvas = forwardRef<HTMLDivElement, StudioPageCanvasProps
                     isThesis={isThesis}
                     twoColumn={isTwoColumn}
                     isResearchTwoCol={isResearchPaper}
+                    inputMode={inputMode}
+                    mediaMap={mediaMap}
+                    figures={page.figures}
+                    pageNumber={pageNumber}
                   />
-                  {renderFigures(isTwoColumn)}
+                  {renderTrailingFigures(isTwoColumn)}
                 </div>
               )}
             </>

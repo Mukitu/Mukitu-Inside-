@@ -1,6 +1,7 @@
-import { parseStudioBlocks } from './mathAndMarkdown';
+import { extractInlineMediaIds, parseStudioBlocks } from './mathAndMarkdown';
 import {
   getEffectiveColumnMode,
+  type StudioFigureRef,
   type StudioPage,
   type StudioProject,
 } from './types';
@@ -11,6 +12,10 @@ function escapeLatexPlain(text: string): string {
     .replace(/([&%$#_{}])/g, '\\$1')
     .replace(/~/g, '\\textasciitilde{}')
     .replace(/\^/g, '\\textasciicircum{}');
+}
+
+function sanitizeImageFilename(name: string): string {
+  return (name || 'figure.png').replace(/[^a-zA-Z0-9._-]/g, '_');
 }
 
 /**
@@ -57,10 +62,54 @@ function stripRedundantRomanPrefix(heading: string): string {
   return heading.replace(/^[IVXLCDM]+\.\s+/i, '').trim() || heading;
 }
 
+function formatFigureLatex(
+  fig: StudioFigureRef | undefined,
+  fallbackCaption: string | undefined,
+  isTwoColumn: boolean
+): string {
+  const safeFile = sanitizeImageFilename(fig?.fileName || 'figure.png');
+  const widthPct = fig?.widthPercent ?? 80;
+  const ratio = (Math.min(100, Math.max(25, widthPct)) / 100).toFixed(2);
+  const rawCaption = (fig?.caption || fallbackCaption || '').trim();
+  const caption = rawCaption
+    ? `\n  \\caption{${convertInlineToLatex(rawCaption)}}`
+    : '';
+  const spanFull = isTwoColumn && widthPct >= 80;
+  const figEnv = spanFull ? 'figure*' : 'figure';
+  const widthUnit = isTwoColumn && !spanFull ? '\\columnwidth' : '\\textwidth';
+  const effectiveRatio = isTwoColumn && !spanFull ? '0.96' : ratio;
+
+  return `\\begin{${figEnv}}[htbp]\n  \\centering\n  % Place local image file "${safeFile}" alongside this .tex file\n  \\includegraphics[width=${effectiveRatio}${widthUnit}]{${safeFile}}${caption}\n\\end{${figEnv}}`;
+}
+
 function pageContentToLatex(
   page: StudioPage,
   options: { isThesis: boolean; isTwoColumn: boolean; isResearchPaper: boolean }
 ): string {
+  const inlineMediaIds = extractInlineMediaIds(page.content);
+  const trailingFigures = page.figures.filter(
+    (fig) => !inlineMediaIds.has(fig.mediaId)
+  );
+
+  // Raw LaTeX Code mode: preserve authored LaTeX commands verbatim while
+  // substituting local studio-img:MEDIA_ID references with sanitized filenames.
+  if (page.inputMode === 'latex') {
+    const byMediaId = new Map(page.figures.map((f) => [f.mediaId, f]));
+    let rawLatex = page.content.trim();
+    rawLatex = rawLatex.replace(
+      /studio-img:([a-zA-Z0-9_-]+)/g,
+      (_match, mediaId: string) => {
+        const fig = byMediaId.get(mediaId);
+        return sanitizeImageFilename(fig?.fileName || 'figure.png');
+      }
+    );
+
+    const trailingBlocks = trailingFigures.map((fig) =>
+      formatFigureLatex(fig, undefined, options.isTwoColumn)
+    );
+    return [rawLatex, ...trailingBlocks].filter(Boolean).join('\n\n');
+  }
+
   const blocks = parseStudioBlocks(page.content);
   const parts: string[] = [];
 
@@ -97,7 +146,6 @@ function pageContentToLatex(
       }
       case 'blockquote': {
         const rawCombined = block.lines.join(' ').trim();
-        // Recognize IEEE-style "> **Abstract—**..." blockquotes as true \begin{abstract}
         if (
           options.isResearchPaper &&
           /^\*\*Abstract[—:-]?\*\*/i.test(rawCombined)
@@ -159,6 +207,11 @@ function pageContentToLatex(
         }
         break;
       }
+      case 'figure': {
+        const matched = page.figures.find((f) => f.mediaId === block.mediaId);
+        parts.push(formatFigureLatex(matched, block.caption, options.isTwoColumn));
+        break;
+      }
       case 'hr': {
         parts.push(
           options.isTwoColumn
@@ -173,22 +226,8 @@ function pageContentToLatex(
     }
   }
 
-  for (const fig of page.figures) {
-    const safeFile = (fig.fileName || 'figure.png').replace(/[^a-zA-Z0-9._-]/g, '_');
-    const ratio = (Math.min(100, Math.max(25, fig.widthPercent)) / 100).toFixed(2);
-    const caption = fig.caption.trim()
-      ? `\n  \\caption{${convertInlineToLatex(fig.caption.trim())}}`
-      : '';
-    const spanFull = options.isTwoColumn && fig.widthPercent >= 80;
-    const figEnv = spanFull ? 'figure*' : 'figure';
-    const widthUnit =
-      options.isTwoColumn && !spanFull ? '\\columnwidth' : '\\textwidth';
-    const effectiveRatio =
-      options.isTwoColumn && !spanFull ? '0.96' : ratio;
-
-    parts.push(
-      `\\begin{${figEnv}}[htbp]\n  \\centering\n  % Place local image file "${safeFile}" alongside this .tex file\n  \\includegraphics[width=${effectiveRatio}${widthUnit}]{${safeFile}}${caption}\n\\end{${figEnv}}`
-    );
+  for (const fig of trailingFigures) {
+    parts.push(formatFigureLatex(fig, undefined, options.isTwoColumn));
   }
 
   return parts.join('\n\n');
@@ -196,9 +235,9 @@ function pageContentToLatex(
 
 /**
  * Generates a 100% white-label, clean, compilable LaTeX (.tex) manuscript
- * supporting Single-Column Thesis/Monograph, Single-Column Academic Report,
- * and Two-Column Research Paper (IEEE/Journal style) layouts with zero site
- * names, watermarks, or third-party credits.
+ * supporting Standard/English and Raw LaTeX authoring across Single-Column
+ * Thesis/Monograph, Academic Report, and Two-Column Research Paper layouts
+ * with zero site names, watermarks, or third-party credits.
  */
 export function generateLatexSource(
   project: StudioProject,
@@ -362,11 +401,15 @@ export function generateLatexSource(
     const headingPrefix = page.kind === 'appendix' ? '\\appendix\n' : '';
     const renderedBody = pageContentToLatex(page, renderOptions);
 
-    // For Two-Column Research Papers, if the page body already starts with its own # Section headings,
-    // avoid injecting a duplicate wrapper \section above them.
-    const bodyStartsWithHeading = /^\s*#\s+/.test(page.content);
+    // Avoid duplicating a wrapper \section when body already begins with a heading
+    const bodyStartsWithHeading =
+      page.inputMode === 'latex'
+        ? /^\s*\\(?:chapter|section)\*?\{/.test(page.content)
+        : /^\s*#\s+/.test(page.content);
     const shouldEmitPageSection =
-      !(isResearchPaper && bodyStartsWithHeading) && page.title.trim().length > 0;
+      !(isResearchPaper && bodyStartsWithHeading) &&
+      !(page.inputMode === 'latex' && bodyStartsWithHeading) &&
+      page.title.trim().length > 0;
 
     const sectionCommand = shouldEmitPageSection
       ? isThesis && !isTwoColumn && (page.kind === 'chapter' || page.kind === 'appendix')
